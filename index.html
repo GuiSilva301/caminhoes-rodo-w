@@ -194,6 +194,13 @@ td.act{text-align:right;white-space:nowrap}
 .fotoimp span{display:block;font-size:12px;font-weight:700;padding:4px 8px}
 .fotoimp .icon-btn{position:absolute;top:4px;right:4px;background:rgba(255,255,255,.9)}
 .rateio{display:grid;grid-template-columns:1fr 130px 32px;gap:8px;align-items:center;margin-top:6px}
+.descl{display:grid;grid-template-columns:1.5fr 1fr 120px 32px;gap:8px;align-items:center;margin-top:6px}
+@media(max-width:640px){.descl{grid-template-columns:1fr 110px 32px}.descl .dsel{grid-column:1/2;grid-row:2}}
+.dtab{width:100%;border-collapse:collapse;font-size:13px;margin-top:10px}
+.dtab th,.dtab td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left}
+.dtab th{font-size:11.5px;color:var(--ink3);font-weight:700;text-transform:uppercase;letter-spacing:.03em}
+.dtab .n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.dtab tfoot td{font-weight:700;border-bottom:0}
 .anx{display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid var(--line);border-radius:var(--r-m);margin-top:6px;font-size:14px}
 .anx .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
 .anx .muted{font-size:12px;white-space:nowrap}
@@ -1253,8 +1260,7 @@ R.caixa = () => {
   ${(()=>{ const o=cad.caixa.ocultos||{}, n=caixaAuto(ym,true).filter(l=>o[l.id]).length; return n?`<div class="ajuda" style="margin-top:10px">${n} lançamento(s) automático(s) tirado(s) deste mês. <button class="link" onclick="trazerAutos()">Trazer de volta</button></div>`:''; })()}
   ${(()=>{ const g={}; const add=(k,nome,l)=>{ g[k]=g[k]||{nome, ent:0, sai:0}; g[k][l.tipo==='entrada'?'ent':'sai']+=num(l.valor); };
     c.linhas.forEach(l=>{ const v=vincDe(l);
-      if((l.rateio||[]).length) l.rateio.forEach(r=>add('1:'+fmtPlaca(r.placa), placaTag(r.placa), {...l, valor:r.valor}));
-      else if(v.placa) add('1:'+fmtPlaca(v.placa), placaTag(v.placa), l);
+      partesLanc(l).forEach(x=>{ if(x.ent) add(x.k, x.nomeHtml, {tipo:'entrada', valor:x.ent}); if(x.sai) add(x.k, x.nomeHtml, {tipo:'saida', valor:x.sai}); });
       if(v.motoristaId) add('2:'+mot(v.motoristaId).nome, `<span class="pessoa">${av(mot(v.motoristaId))}${esc(mot(v.motoristaId).nome)}</span>`, l);
       if(v.texto) add('3:'+v.texto.trim().toLowerCase(), esc(v.texto), l); });
     const ks=Object.keys(g).sort(); if(!ks.length) return '';
@@ -1263,6 +1269,21 @@ R.caixa = () => {
   <div class="ajuda" style="margin-top:10px">Motoristas entram sozinhos: salário base no dia ${cfgCaixa().dia} e viagens extras no dia ${cfgCaixa().diaExtras} ${cfgCaixa().mes==='seguinte'?'do mês seguinte':'do mês'}; cada comissão na data de pagamento escolhida nela; vales no dia em que foram dados. <button class="link" onclick="formConfigCaixa()">Mudar dias</button></div>
   ${C_manual(ym)?`<div class="tools" style="margin-top:12px"><button class="btn sm sec" onclick="copiarCaixa()">Copiar as contas deste mês para ${MESES[+somaMes(ym,1).slice(5)-1]}</button></div>`:''}`;
 };
+/* Partes de um lançamento por caminhão (ou item sem caminhão). Para "vou receber": o bruto de cada caminhão
+   conta como entrada e os descontos daquele caminhão como saída; descontos avulsos ficam numa linha própria. */
+function partesLanc(l){
+  const ent=l.tipo==='entrada', out=[], rat=l.rateio||[], ds=l.descontos||[], v=vincDe(l);
+  const parte=(k,nomeHtml,placa,bruto,desc)=>out.push({k, nomeHtml, placa, ent:ent?bruto:desc, sai:ent?desc:bruto});
+  const descDe=p=>r2(soma(ds.filter(d=>d.placa&&normPlaca(d.placa)===normPlaca(p)),d=>d.valor));
+  const placasR=[];
+  if(rat.length) rat.forEach(r=>{ if(r.placa){ placasR.push(normPlaca(r.placa)); parte('1:'+fmtPlaca(r.placa), placaTag(r.placa), fmtPlaca(r.placa), num(r.valor), descDe(r.placa)); }
+    else parte('3:'+String(r.nome||'outro').trim().toLowerCase(), esc(r.nome||'Outro'), '', num(r.valor), 0); });
+  else if(v.placa){ placasR.push(normPlaca(v.placa)); parte('1:'+fmtPlaca(v.placa), placaTag(v.placa), fmtPlaca(v.placa), ds.length?num(l.bruto):num(l.valor), descDe(v.placa)); }
+  if(!placasR.length) return out;
+  [...new Set(ds.filter(d=>d.placa&&!placasR.includes(normPlaca(d.placa))).map(d=>fmtPlaca(d.placa)))].forEach(p=>parte('1:'+p, placaTag(p), p, 0, descDe(p)));
+  const av=r2(soma(ds.filter(d=>!d.placa),d=>d.valor)); if(av) parte('4:descontos avulsos', '<span class="muted">Descontos avulsos</span>', '', 0, av);
+  return out;
+}
 /* Vínculo opcional do lançamento do caixa: caminhão, motorista e/ou outra referência (aceita o formato antigo). */
 function vincDe(l){
   const v=l.vinc||{}; if(v.tipo==='caminhao') return {placa:v.placa}; if(v.tipo==='outro') return {texto:v.texto};
@@ -1270,8 +1291,9 @@ function vincDe(l){
 }
 function vincTags(l){
   const v=vincDe(l); let h='';
-  if((l.rateio||[]).length) h+=`<div class="muted" style="font-size:12px;margin-top:2px">Dividido: ${l.rateio.map(r=>`${placaTag(r.placa)} ${brl(r.valor)}`).join(' · ')}</div>`;
+  if((l.rateio||[]).length) h+=`<div class="muted" style="font-size:12px;margin-top:2px">Dividido: ${l.rateio.map(r=>`${r.placa?placaTag(r.placa):`<b>${esc(r.nome||'outro')}</b>`} ${brl(r.valor)}`).join(' · ')}</div>`;
   else if(v.placa) h+=' '+placaTag(v.placa);
+  if((l.descontos||[]).length) h+=`<div class="muted" style="font-size:12px;margin-top:2px">Bruto ${brl(l.bruto)} − ${l.descontos.length} desconto${l.descontos.length>1?'s':''} ${brl(soma(l.descontos,d=>d.valor))} = <b>${brl(l.valor)}</b></div>`;
   if(v.motoristaId && !l.auto) h+=` <span class="tag t-mut">${esc(mot(v.motoristaId).nome)}</span>`;
   if(v.texto) h+=` <span class="tag t-acc">${esc(v.texto)}</span>`;
   return h;
@@ -1293,12 +1315,13 @@ function formCaixa(id){
     <div class="fg">
       <label class="field full"><span>Descrição</span><input class="inp" name="desc" value="${esc(l.desc)}" placeholder="Ex.: parcela do caminhão, salários, frete da Calp" required></label>
       <label class="field"><span>Dia</span><input class="inp" type="date" name="data" value="${esc(l.data)}" required ${id?'':`onchange="this.form.pago.checked=this.value.slice(0,7)<mesAtual()"`}></label>
-      <label class="field"><span>Valor (R$)</span><input class="inp num" name="valor" inputmode="decimal" value="${fmtInp(l.valor)}" required></label>
+      <label class="field"><span id="cxValLbl">Valor (R$)</span><input class="inp num" name="valor" inputmode="decimal" value="${fmtInp(l.valor)}" required></label>
       ${(()=>{ const v=vincDe(l); return `
-      <div class="field" id="cxUmCam" style="${(l.rateio||[]).length?'display:none':''}"><span style="display:block;font-size:13px;font-weight:600;color:var(--ink2);margin-bottom:6px">Caminhão (opcional)</span><select class="inp" name="vPlaca"><option value="">—</option>${optsPlaca(v.placa||'')}</select>
+      <div class="field" id="cxUmCam" style="${(l.rateio||[]).length?'display:none':''}"><span style="display:block;font-size:13px;font-weight:600;color:var(--ink2);margin-bottom:6px">Caminhão (opcional)</span><select class="inp" name="vPlaca" onchange="calcDesc()"><option value="">—</option>${optsPlaca(v.placa||'')}</select>
         <button type="button" class="link" style="margin-top:6px;font-size:13px" onclick="iniciarRateio()">Dividir entre vários caminhões</button></div>
       <label class="field"><span>Motorista (opcional)</span><select class="inp" name="vMot"><option value="">—</option>${optsMot(v.motoristaId||'')}</select></label>
       <div class="field full" id="cxRateio"></div>
+      <div class="field full" id="cxDesc"></div>
       <label class="field full"><span>Outra referência (opcional)</span><input class="inp" name="vTxt" value="${esc(v.texto||'')}" placeholder="Ex.: fazenda, cooperativa, aluguel"></label>`; })()}
       <label class="field full"><span>Mês de referência (opcional)</span><input class="inp" type="month" name="ref" value="${esc(l.ref||'')}"><span class="ajuda" style="display:block;font-weight:400">Ex.: pagamento feito em novembro referente ao trabalho de outubro.</span></label>
     </div>
@@ -1307,46 +1330,89 @@ function formCaixa(id){
     ${campoAnexos(l.anexos)}`,
     extra:id?`<button type="button" class="btn danger" style="margin-right:auto" onclick="apagarCaixa('${id}')">${I.lixo}Apagar</button>`:'',
     aoConfirmar:async f=>{
-      const rat=RATEIO.filter(r=>r.placa||num(r.valor));
+      const rat=RATEIO.filter(r=>r.placa||(r.outro&&String(r.nome||'').trim())||num(r.valor));
+      const ds=DESC.filter(d=>String(d.desc||'').trim()||num(d.valor));
+      if(ds.some(d=>!String(d.desc||'').trim()||num(d.valor)<=0)){ toast('Em cada desconto, preencha a descrição e o valor.',true); return false; }
+      const bruto=ds.length?(rat.length?r2(soma(rat,r=>num(r.valor))):r2(num(f.bruto&&f.bruto.value))):0;
+      if(ds.length){ if(bruto<=0){ toast('Informe o valor bruto.',true); return false; } f.valor.value=fmtInp(r2(bruto-soma(ds,d=>num(d.valor)))); }
       if(rat.length){
-        if(rat.some(r=>!r.placa||num(r.valor)<=0)){ toast('Em cada linha da divisão, escolha o caminhão e o valor.',true); return false; }
-        if(new Set(rat.map(r=>normPlaca(r.placa))).size<rat.length){ toast('O mesmo caminhão aparece duas vezes na divisão.',true); return false; }
-        const dif=r2(num(f.valor.value)-soma(rat,r=>num(r.valor)));
-        if(Math.abs(dif)>0.009){ toast(`A divisão soma ${brl(soma(rat,r=>num(r.valor)))}, mas o valor é ${brl(num(f.valor.value))}. ${dif>0?'Faltam':'Sobram'} ${brl(Math.abs(dif))}.`,true); return false; }
+        if(rat.some(r=>(!r.placa&&!(r.outro&&String(r.nome||'').trim()))||num(r.valor)<=0)){ toast('Em cada linha da divisão, escolha o caminhão (ou escreva o nome do item) e o valor.',true); return false; }
+        const pls=rat.filter(r=>r.placa).map(r=>normPlaca(r.placa));
+        if(new Set(pls).size<pls.length){ toast('O mesmo caminhão aparece duas vezes na divisão.',true); return false; }
+        if(!ds.length){ const dif=r2(num(f.valor.value)-soma(rat,r=>num(r.valor)));
+          if(Math.abs(dif)>0.009){ toast(`A divisão soma ${brl(soma(rat,r=>num(r.valor)))}, mas o valor é ${brl(num(f.valor.value))}. ${dif>0?'Faltam':'Sobram'} ${brl(Math.abs(dif))}.`,true); return false; } }
         f.vPlaca.value='';
       }
       const vinc={}; if(f.vPlaca.value) vinc.placa=fmtPlaca(f.vPlaca.value); if(f.vMot.value) vinc.motoristaId=f.vMot.value; if(f.vTxt.value.trim()) vinc.texto=f.vTxt.value.trim();
-      const o={tipo:f.tipo.value, desc:f.desc.value.trim(), data:f.data.value, valor:num(f.valor.value), pago:f.pago.checked, ref:f.ref.value||'', vinc:Object.keys(vinc).length?vinc:null, rateio:rat.map(r=>({placa:fmtPlaca(r.placa), valor:r2(num(r.valor))}))};
+      const o={tipo:f.tipo.value, desc:f.desc.value.trim(), data:f.data.value, valor:num(f.valor.value), pago:f.pago.checked, ref:f.ref.value||'', vinc:Object.keys(vinc).length?vinc:null, rateio:rat.map(r=>r.placa?{placa:fmtPlaca(r.placa), valor:r2(num(r.valor))}:{placa:'', nome:String(r.nome).trim(), valor:r2(num(r.valor))}),
+        descontos:ds.map(d=>({desc:String(d.desc).trim(), valor:r2(num(d.valor)), placa:d.placa?fmtPlaca(d.placa):''})), bruto};
       if(!o.desc||!o.data){ toast('Preencha a descrição e o dia.',true); return false; }
-      if(o.valor<=0){ toast('Informe o valor.',true); return false; }
+      if(o.valor<=0){ toast(ds.length?'Os descontos são maiores que o valor bruto.':'Informe o valor.',true); return false; }
       try{ o.anexos=await salvarAnexos('caixa'); }catch(e){ return false; }
       if(id) Object.assign(cad.caixa.lancs.find(x=>x.id===id)||l,o); else cad.caixa.lancs.push({id:uid(), criado:Date.now(), ...o});
       salvar();
       if(!noMes(o.data,V.mes)){ V.mes=o.data.slice(0,7); toast('Lançado em '+mesNome(V.mes)); }
       else toast(id?'Lançamento atualizado':'Lançamento salvo');
     }});
-  RATEIO=JSON.parse(JSON.stringify(l.rateio||[])); desenharRateio();
+  RATEIO=JSON.parse(JSON.stringify(l.rateio||[])).map(r=>r.placa?r:{...r,outro:true});
+  DESC=JSON.parse(JSON.stringify(l.descontos||[])); DESC_BRUTO=l.bruto||'';
+  desenharRateio(); desenharDesc();
   const fv=$('mform').valor; fv.addEventListener('input',somaRateio);
+}
+let DESC=[], DESC_BRUTO='';
+function desenharDesc(){
+  const el=$('cxDesc'), f=$('mform'); if(!el||!f) return;
+  if(!DESC.length){
+    el.innerHTML=`<button type="button" class="link" style="font-size:13px" onclick="DESC=[{desc:'',placa:'',valor:''}];DESC_BRUTO=num($('mform').valor.value)||'';desenharDesc()">${I.lancar} Lançar com descontos (combustível, impostos, seguro…)</button>`;
+    f.valor.readOnly=false; $('cxValLbl').textContent='Valor (R$)'; return;
+  }
+  const comRat=RATEIO.length>0;
+  el.innerHTML=`<span style="display:block;font-size:13px;font-weight:600;color:var(--ink2);margin-bottom:6px">Descontos</span>
+    ${comRat?'':`<label class="field" style="max-width:260px;margin-bottom:6px"><span>Valor bruto (R$)</span><input class="inp num" name="bruto" inputmode="decimal" value="${fmtInp(DESC_BRUTO)}" oninput="DESC_BRUTO=this.value;calcDesc()"></label>`}
+    ${DESC.map((d,i)=>`<div class="descl"><input class="inp" placeholder="Ex.: combustível, INSS, seguro" value="${esc(d.desc||'')}" oninput="DESC[${i}].desc=this.value">
+      <select class="inp dsel" onchange="DESC[${i}].placa=this.value;calcDesc()"><option value="">Avulso</option>${optsPlaca(d.placa||'')}</select>
+      <input class="inp num" inputmode="decimal" placeholder="R$" value="${fmtInp(d.valor)}" oninput="DESC[${i}].valor=this.value;calcDesc()">
+      <button type="button" class="icon-btn" title="Tirar" onclick="DESC.splice(${i},1);desenharDesc()">${I.x}</button></div>`).join('')}
+    <div class="tools" style="margin-top:6px"><button type="button" class="btn sm sec" onclick="DESC.push({desc:'',placa:'',valor:''});desenharDesc();const a=$('cxDesc').querySelectorAll('.descl input');a[a.length-2].focus()">${I.lancar}Mais um desconto</button><button type="button" class="btn sm ghost" onclick="DESC=[];desenharDesc()">Tirar descontos</button></div>
+    <div id="descRes"></div>`;
+  calcDesc();
+}
+function calcDesc(){
+  const f=$('mform'), el=$('descRes'); if(!f||!el||!DESC.length) return;
+  const rat=RATEIO.filter(r=>r.placa||r.nome||num(r.valor)), bruto=r2(rat.length?soma(rat,r=>num(r.valor)):num(DESC_BRUTO));
+  const td=r2(soma(DESC,d=>num(d.valor))), liq=r2(bruto-td);
+  f.valor.value=fmtInp(liq); f.valor.readOnly=true; $('cxValLbl').textContent='Valor líquido (R$)';
+  const l={tipo:'entrada', rateio:rat.map(r=>({placa:r.placa||'', nome:r.nome, valor:num(r.valor)})), descontos:DESC.filter(d=>num(d.valor)).map(d=>({...d, valor:num(d.valor)})), bruto, valor:liq, vinc:f.vPlaca&&f.vPlaca.value?{placa:f.vPlaca.value}:null};
+  const ps=partesLanc(l);
+  el.innerHTML=`${ps.length?`<table class="dtab"><thead><tr><th>Por caminhão</th><th class="n">Bruto</th><th class="n">Descontos</th><th class="n">Líquido</th></tr></thead><tbody>
+      ${ps.map(x=>`<tr><td>${x.nomeHtml}</td><td class="n">${x.ent?brl(x.ent):'—'}</td><td class="n">${x.sai?'− '+brl(x.sai):'—'}</td><td class="n">${brl(r2(x.ent-x.sai))}</td></tr>`).join('')}</tbody>
+      <tfoot><tr><td>Total</td><td class="n">${brl(bruto)}</td><td class="n">− ${brl(td)}</td><td class="n">${brl(liq)}</td></tr></tfoot></table>`
+    :`<div class="ajuda" style="margin-top:8px">Bruto <b>${brl(bruto)}</b> − descontos <b>${brl(td)}</b> = líquido <b>${brl(liq)}</b></div>`}
+    ${liq<0?'<div class="ajuda neg" style="font-weight:700">Os descontos passam do valor bruto.</div>':''}
+    <div class="ajuda">O valor líquido é o que entra no fluxo de caixa.${rat.length?' O bruto é a soma da divisão entre caminhões acima.':''}</div>`;
 }
 let RATEIO=[];
 function iniciarRateio(){
   const f=$('mform'); const p=f.vPlaca.value;
   RATEIO=[{placa:p, valor:p?num(f.valor.value):''},{placa:'',valor:''}];
-  $('cxUmCam').style.display='none'; desenharRateio();
+  $('cxUmCam').style.display='none'; desenharRateio(); desenharDesc();
 }
 function desenharRateio(){
   const el=$('cxRateio'); if(!el) return;
   if(!RATEIO.length){ el.innerHTML=''; if($('cxUmCam')) $('cxUmCam').style.display=''; return; }
   el.innerHTML=`<span style="display:block;font-size:13px;font-weight:600;color:var(--ink2);margin-bottom:6px">Dividir entre caminhões</span>
-    ${RATEIO.map((r,i)=>`<div class="rateio"><select class="inp" onchange="RATEIO[${i}].placa=this.value"><option value="">Caminhão…</option>${optsPlaca(r.placa)}</select>
+    ${RATEIO.map((r,i)=>`<div class="rateio">${r.outro?`<input class="inp" placeholder="Ex.: Caminhão Calp, frete avulso" value="${esc(r.nome||'')}" oninput="RATEIO[${i}].nome=this.value;calcDesc()">`:`<select class="inp" onchange="if(this.value==='__outro'){RATEIO[${i}]={outro:true,nome:'',valor:RATEIO[${i}].valor};desenharRateio();return;}RATEIO[${i}].placa=this.value;calcDesc()"><option value="">Caminhão…</option>${optsPlaca(r.placa)}<option value="__outro">Outro item (sem caminhão)…</option></select>`}
       <input class="inp num" inputmode="decimal" placeholder="R$" value="${fmtInp(r.valor)}" oninput="RATEIO[${i}].valor=this.value;somaRateio()">
       <button type="button" class="icon-btn" title="Tirar" onclick="RATEIO.splice(${i},1);desenharRateio()">${I.x}</button></div>`).join('')}
-    <div class="tools" style="margin-top:6px"><button type="button" class="btn sm sec" onclick="RATEIO.push({placa:'',valor:''});desenharRateio()">${I.lancar}Mais um caminhão</button><button type="button" class="btn sm ghost" onclick="RATEIO=[];desenharRateio()">Não dividir</button></div>
+    <div class="tools" style="margin-top:6px"><button type="button" class="btn sm sec" onclick="RATEIO.push({placa:'',valor:''});desenharRateio()">${I.lancar}Mais um caminhão</button><button type="button" class="btn sm sec" onclick="RATEIO.push({outro:true,nome:'',valor:''});desenharRateio()">${I.lancar}Item sem caminhão</button><button type="button" class="btn sm ghost" onclick="RATEIO=[];desenharRateio();desenharDesc()">Não dividir</button></div>
     <div class="ajuda" id="rateioSoma"></div>`;
   somaRateio();
+  if(DESC.length) desenharDesc();
 }
 function somaRateio(){
-  const el=$('rateioSoma'), f=$('mform'); if(!el||!f) return;
+  const el=$('rateioSoma'), f=$('mform'); if(DESC.length&&$('descRes')) calcDesc();
+  if(!el||!f) return;
+  if(DESC.length){ el.innerHTML=`Bruto (soma da divisão): <b>${brl(r2(soma(RATEIO,r=>num(r.valor))))}</b>`; return; }
   const tot=r2(soma(RATEIO,r=>num(r.valor))), v=num(f.valor.value), dif=r2(v-tot);
   el.innerHTML=`Dividido: <b>${brl(tot)}</b> de ${brl(v)}${Math.abs(dif)>0.009?` · <span class="${dif>0?'':'neg'}" style="font-weight:700">${dif>0?'faltam':'sobram'} ${brl(Math.abs(dif))}</span>`:' · <span class="pos" style="font-weight:700">certo</span>'}`;
 }
@@ -1414,7 +1480,7 @@ function copiarCaixa(){
   const de=V.mes, para=somaMes(de,1), ls=cad.caixa.lancs.filter(l=>noMes(l.data,de));
   const [y,m]=para.split('-').map(Number), ult=new Date(y,m,0).getDate();
   confirmar(`Copiar ${ls.length} lançamento(s) para ${mesNome(para)}?`, 'Mesma descrição, mesmo dia e mesmo valor, ainda não pagos. Depois é só ajustar o que mudou.', 'Copiar', ()=>{
-    ls.forEach((l,i)=>cad.caixa.lancs.push({id:uid()+i, criado:Date.now()+i, tipo:l.tipo, desc:l.desc, valor:l.valor, pago:false, vinc:l.vinc||null, rateio:l.rateio||[], data:para+'-'+pad(Math.min(+l.data.slice(8),ult))}));
+    ls.forEach((l,i)=>cad.caixa.lancs.push({id:uid()+i, criado:Date.now()+i, tipo:l.tipo, desc:l.desc, valor:l.valor, pago:false, vinc:l.vinc||null, rateio:l.rateio||[], descontos:l.descontos||[], bruto:l.bruto||0, data:para+'-'+pad(Math.min(+l.data.slice(8),ult))}));
     salvar(); V.mes=para; toast(`${ls.length} lançamento(s) copiados para ${mesNome(para)}`);
   });
 }
@@ -1482,10 +1548,10 @@ function gerarRelatorio(){
       const vs=viagens.filter(v=>normPlaca(v.placa)===p&&naFaixa(v.data,de,ate));
       const man=soma(gastos.filter(g=>normPlaca(g.placa)===p&&naFaixa(g.data,de,ate)),g=>g.valor);
       let rec=0, out=0;
-      cx.forEach(l=>{ const parte=(l.rateio||[]).length?soma(l.rateio.filter(r=>normPlaca(r.placa)===p),r=>r.valor):(normPlaca(vincDe(l).placa||'')===p?num(l.valor):0); if(!parte) return; if(l.tipo==='entrada') rec+=parte; else out+=parte; });
+      cx.forEach(l=>partesLanc(l).filter(x=>x.placa&&normPlaca(x.placa)===p).forEach(x=>{ rec+=x.ent; out+=x.sai; }));
       return [c.placa+' ('+tipoNome(c.tipo)+')', vs.length, soma(vs,v=>v.km), r2(rec), r2(man), r2(out), r2(rec-man-out)]; }).filter(l=>l[1]||l[3]||l[4]||l[5]);
     return {titulo:T.nome, sub, cols, linhas, total:linhas.length>1?somaColunas(linhas,cols):null,
-      nota:'Manutenção vem da aba Manutenção; receitas e outros gastos vêm do fluxo de caixa (lançamentos ligados ao caminhão, inclusive a parte de cada um nos gastos divididos). Se um mesmo gasto foi lançado nas duas abas, ele aparece duas vezes.'};
+      nota:'Manutenção vem da aba Manutenção; receitas e outros gastos vêm do fluxo de caixa (lançamentos ligados ao caminhão, inclusive a parte de cada um nos lançamentos divididos; descontos de um recebimento ligados ao caminhão entram em outros gastos). Se um mesmo gasto foi lançado nas duas abas, ele aparece duas vezes.'};
   }
   if(REL.tipo==='motorista'){
     const cols=[{t:'Motorista',tipo:'txt'},{t:'Salário',tipo:'brl'},{t:'Comissões',tipo:'brl'},{t:'Viagens extras',tipo:'brl'},{t:'Vales',tipo:'brl'},{t:'Outros gastos ligados',tipo:'brl'},{t:'Total pago',tipo:'brl'}];
