@@ -196,6 +196,8 @@ td.act{text-align:right;white-space:nowrap}
 .rateio{display:grid;grid-template-columns:1fr 130px 32px;gap:8px;align-items:center;margin-top:6px}
 .descl{display:grid;grid-template-columns:1.5fr 1fr 120px 32px;gap:8px;align-items:center;margin-top:6px}
 @media(max-width:640px){.descl{grid-template-columns:1fr 110px 32px}.descl .dsel{grid-column:1/2;grid-row:2}}
+.setas{display:inline-flex;gap:0;margin-right:6px;min-width:64px}
+.setas .icon-btn:disabled{opacity:.25;cursor:default}
 .dtab{width:100%;border-collapse:collapse;font-size:13px;margin-top:10px}
 .dtab th,.dtab td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left}
 .dtab th{font-size:11.5px;color:var(--ink3);font-weight:700;text-transform:uppercase;letter-spacing:.03em}
@@ -415,6 +417,8 @@ const unidade = placa => (cam(placa)||{}).tipo==='leite' ? 'L' : 'kg';
 const tipoNome = t => t==='leite' ? 'Leite' : 'Ração';
 function toast(msg, erro){ const t=$('toast'); t.textContent=msg; t.className='on'+(erro?' err':''); clearTimeout(toast.h); toast.h=setTimeout(()=>t.className='',3000); }
 const I = {
+  cima:'<svg class="i" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg>',
+  baixo:'<svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></svg>',
   inicio:'<svg class="i" viewBox="0 0 24 24"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg>',
   lancar:'<svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
   viagens:'<svg class="i" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
@@ -1217,9 +1221,20 @@ function caixaAutoTodos(ym){
     out.push({id:key, auto:'vale', ref:ym, criado:tempo(l), motoristaId:l.motoristaId, tipo:'saida', data:l.data, desc:`Vale ${mot(l.motoristaId).nome}${l.desc?' · '+l.desc:''}`, valor:num(l.valor), pago:pagos[key]!==undefined?!!pagos[key]:l.data<=hoje()}); });
   return out;
 }
+/* Ordem no caixa: por dia; dentro do dia, a ordem escolhida com as setas (cad.caixa.ordem) e, sem ela, a ordem de lançamento. */
+const ordKey = l => { const o=(cad.caixa.ordem||{})[l.id]; return o!==undefined&&o!==null ? o : tempo(l); };
+const ordCaixa = (a,b) => a.data.localeCompare(b.data) || ordKey(a)-ordKey(b);
+function moverCaixa(id, dir){
+  const c=caixaMes(V.mes), l=c.linhas.find(x=>x.id===id); if(!l) return;
+  const dia=c.linhas.filter(x=>x.data===l.data), i=dia.findIndex(x=>x.id===id), j=i+dir;
+  if(j<0||j>=dia.length){ toast(dir<0?'Já é o primeiro do dia. Para ir para outro dia, mude a data.':'Já é o último do dia. Para ir para outro dia, mude a data.',true); return; }
+  [dia[i],dia[j]]=[dia[j],dia[i]];
+  cad.caixa.ordem=cad.caixa.ordem||{}; dia.forEach((x,k)=>{ cad.caixa.ordem[x.id]=k; });
+  salvar(); render();
+}
 function caixaMes(ym){
   const C=cad.caixa, ini=C.saldos[ym];
-  const ls=[...C.lancs.filter(l=>noMes(l.data,ym)), ...caixaAuto(ym)].sort((a,b)=>a.data.localeCompare(b.data)||tempo(a)-tempo(b));
+  const ls=[...C.lancs.filter(l=>noMes(l.data,ym)), ...caixaAuto(ym)].sort(ordCaixa);
   let saldo=num(ini), menor=null;
   const linhas=ls.map(l=>{ saldo=r2(saldo+(l.tipo==='entrada'?1:-1)*num(l.valor)); if(menor===null||saldo<menor.saldo) menor={saldo,data:l.data}; return {...l, saldo}; });
   const ent=r2(soma(ls.filter(l=>l.tipo==='entrada'),l=>l.valor)), sai=r2(soma(ls.filter(l=>l.tipo!=='entrada'),l=>l.valor));
@@ -1253,7 +1268,8 @@ R.caixa = () => {
       <td class="n money hide-m ${l.tipo==='entrada'?'pos':'neg'}">${l.tipo==='entrada'?'+':'−'}${brl(l.valor)}</td>
       <td class="n money ${l.saldo<0?'neg':''}"><b>${brl(l.saldo)}</b></td>
       <td class="hide-m"><label style="display:inline-flex;gap:6px;align-items:center;cursor:pointer;font-size:13px"><input type="checkbox" class="chk" ${l.pago?'checked':''} onchange="marcarPago('${l.id}',this.checked)">${l.tipo==='entrada'?'recebido':'pago'}</label></td>
-      <td class="act hide-m">${l.auto?`<button class="icon-btn" title="Alterar no caixa" onclick="abrirAuto('${l.id}')">${I.editar}</button><button class="icon-btn" title="Tirar do caixa" onclick="tirarAuto('${l.id}')">${I.lixo}</button>`:`<button class="icon-btn" title="Editar" onclick="formCaixa('${l.id}')">${I.editar}</button><button class="icon-btn" title="Apagar" onclick="apagarCaixa('${l.id}')">${I.lixo}</button>`}</td></tr>`).join('')}
+      <td class="act hide-m">${(()=>{ const d=c.linhas.filter(x=>x.data===l.data); if(d.length<2) return '<span class="setas"></span>'; const k=d.findIndex(x=>x.id===l.id);
+        return `<span class="setas"><button class="icon-btn" title="Subir" ${k===0?'disabled':''} onclick="moverCaixa('${l.id}',-1)">${I.cima}</button><button class="icon-btn" title="Descer" ${k===d.length-1?'disabled':''} onclick="moverCaixa('${l.id}',1)">${I.baixo}</button></span>`; })()}${l.auto?`<button class="icon-btn" title="Alterar no caixa" onclick="abrirAuto('${l.id}')">${I.editar}</button><button class="icon-btn" title="Tirar do caixa" onclick="tirarAuto('${l.id}')">${I.lixo}</button>`:`<button class="icon-btn" title="Editar" onclick="formCaixa('${l.id}')">${I.editar}</button><button class="icon-btn" title="Apagar" onclick="apagarCaixa('${l.id}')">${I.lixo}</button>`}</td></tr>`).join('')}
     </tbody></table></div><div class="ajuda mob">Toque na descrição para editar, marcar como pago ou apagar (inclusive os automáticos).</div>`
     :`<div class="vazio">Nenhum lançamento em ${mesNome(ym)}.<br><button class="btn" onclick="formCaixa()">Lançar uma conta a pagar ou a receber</button></div>`}
   </div>
