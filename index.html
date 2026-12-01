@@ -162,6 +162,11 @@ td.act{text-align:right;white-space:nowrap}
 .relcard b{font-size:14px}.relcard span{font-size:12px;color:var(--ink3);line-height:1.35}
 .relcard:hover{border-color:var(--line2)}.relcard.on{border-color:var(--acc);box-shadow:0 0 0 2px var(--accbg);background:var(--accbg)}
 .rlab{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--ink2)}
+.fotosimp{display:flex;flex-wrap:wrap;gap:10px;margin-top:8px}
+.fotoimp{position:relative;width:120px;border:1px solid var(--line);border-radius:var(--r-m);overflow:hidden;background:var(--paper)}
+.fotoimp img{width:100%;height:150px;object-fit:cover;display:block}
+.fotoimp span{display:block;font-size:12px;font-weight:700;padding:4px 8px}
+.fotoimp .icon-btn{position:absolute;top:4px;right:4px;background:rgba(255,255,255,.9)}
 .rateio{display:grid;grid-template-columns:1fr 130px 32px;gap:8px;align-items:center;margin-top:6px}
 .anx{display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid var(--line);border-radius:var(--r-m);margin-top:6px;font-size:14px}
 .anx .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
@@ -640,7 +645,7 @@ function tabelaViagens(vs, compacta){
     <td>${placaTag(v.placa)}</td><td class="hide-m">${esc(v.rota||'')}${v.obs?`<div class="muted" style="font-size:12px">${esc(v.obs)}</div>`:''}</td>
     <td class="n">${inteiro(v.km)}</td><td class="n hide-m">${v.bocas||''}</td><td class="n hide-m">${v.carga?inteiro(v.carga)+' '+unidade(v.placa):''}</td>
     <td class="n"><label style="display:inline-flex;gap:6px;align-items:center;cursor:pointer"><input type="checkbox" class="chk" ${v.extra?'checked':''} onchange="marcarExtra('${v.id}',this.checked)" aria-label="Viagem extra">${v.extra?`<span class="money">${brl(v.valorExtra)}</span>`:''}</label></td>
-    <td class="act">${clipBtn(v.anexos)}${v.fotoId?`<button class="icon-btn hide-m" title="Ver foto da folha" onclick="verFoto('${v.fotoId}')">${I.foto}</button>`:''}<button class="icon-btn" title="Editar" onclick="formViagem('${v.id}')">${I.editar}</button><button class="icon-btn" title="Apagar" onclick="apagarViagem('${v.id}')">${I.lixo}</button></td>
+    <td class="act">${clipBtn(v.anexos)}${fotosDe(v)?`<button class="icon-btn hide-m" title="Ver foto da folha" onclick="verFoto('${fotosDe(v)}')">${I.foto}</button>`:''}<button class="icon-btn" title="Editar" onclick="formViagem('${v.id}')">${I.editar}</button><button class="icon-btn" title="Apagar" onclick="apagarViagem('${v.id}')">${I.lixo}</button></td>
   </tr>`; }).join('')}
   </tbody></table></div>`;
 }
@@ -697,14 +702,17 @@ function apagarViagem(id){
   const v=viagens.find(x=>x.id===id); if(!v) return;
   confirmar('Apagar esta viagem?', `${br(v.data)} · ${esc(mot(v.motoristaId).nome)} · ${esc(fmtPlaca(v.placa))}. Isso não pode ser desfeito.`, 'Apagar', async()=>{ apagarAnexosDe(v.anexos); await apagarDoc('viagens',id); toast('Viagem apagada'); });
 }
-async function verFoto(id){
-  abrirModal({titulo:'Foto', larg:'900px', ok:'', cancelar:'Fechar', corpo:'<div class="vazio">Carregando foto…</div>'});
+async function verFoto(ids){
+  ids=String(ids).split(',').filter(Boolean);
+  abrirModal({titulo:ids.length>1?`Fotos das folhas (${ids.length})`:'Foto', larg:'900px', ok:'', cancelar:'Fechar', corpo:'<div class="vazio">Carregando…</div>'});
   try{
-    const s=await db.collection('fotos').doc(id).get();
+    const docs=await Promise.all(ids.map(id=>db.collection('fotos').doc(id).get()));
     if(!$('modal').classList.contains('on')) return;
-    $('mform').firstElementChild.outerHTML = s.exists ? `<div><img class="fotogrande" src="${s.data().img}" alt="Foto"><div class="ajuda">Enviada em ${br(iso(new Date(s.data().criado||Date.now())))}.</div></div>` : '<div class="vazio">Foto não encontrada.</div>';
+    const h=docs.map((s,i)=>s.exists?`<div style="margin-top:${i?16:0}px">${ids.length>1?`<div class="bloco-t">Folha ${i+1}</div>`:''}<img class="fotogrande" src="${s.data().img}" alt="Foto"></div>`:'').join('');
+    $('mform').firstElementChild.outerHTML = h ? `<div>${h}<div class="ajuda">Enviada${ids.length>1?'s':''} em ${br(iso(new Date((docs[0].exists&&docs[0].data().criado)||Date.now())))}.</div></div>` : '<div class="vazio">Foto não encontrada.</div>';
   }catch(e){ console.error(e); toast('Não foi possível abrir a foto.',true); }
 }
+const fotosDe = v => (v.fotoIds&&v.fotoIds.length) ? v.fotoIds.join(',') : (v.fotoId||'');
 
 /* ============================ IMPORTAR DA FOLHA ============================
    A foto é lida no chat do Claude, que devolve as linhas neste formato
@@ -714,12 +722,12 @@ async function verFoto(id){
 let IMP = null;
 function formImportar(){
   if(!cad.motoristas.length){ toast('Cadastre um motorista primeiro.',true); return; }
-  IMP={foto:null, linhas:[]};
+  IMP={fotos:[], linhas:[]};
   abrirModal({titulo:'Importar viagens da folha', larg:'1100px', ok:'Gravar viagens',
     desc:'Mande a foto da folha no chat do Claude, cole aqui o texto que ele devolver e confira as linhas antes de gravar.',
     corpo:`<div class="fg">
       <label class="field"><span>Motorista da folha</span><select class="inp" name="mot" required onchange="previaImport()"><option value="">Escolha…</option>${optsMot(V.fMot)}</select></label>
-      <label class="field"><span>Foto da folha (opcional, fica guardada junto)</span><input class="inp" type="file" name="foto" accept="image/*" onchange="lerFotoImport(this)"></label>
+      <label class="field"><span>Fotos das folhas (opcional, pode escolher várias)</span><input class="inp" type="file" name="foto" accept="image/*" multiple onchange="lerFotoImport(this)"></label>
       <label class="field full"><span>Texto da leitura</span><textarea class="inp" name="txt" placeholder="01/10/2026;Calp;485446;485615;169;4;10210;MTS-5J31;" oninput="previaImport()"></textarea>
       <div class="ajuda">Uma viagem por linha: data; rota; km saída; km chegada; km; bocas; carga; placa; observação.</div></label>
     </div>
@@ -728,12 +736,16 @@ function formImportar(){
     aoConfirmar:gravarImport});
 }
 async function lerFotoImport(inp){
-  const f=inp.files&&inp.files[0]; if(!f){ IMP.foto=null; $('impFoto').innerHTML=''; return; }
-  $('impFoto').innerHTML='<div class="ajuda">Preparando a foto…</div>';
-  preparandoFoto=true;
-  try{ IMP.foto=await comprimir(f); $('impFoto').innerHTML=`<img class="fotoprev" src="${IMP.foto}" alt="Foto da folha">`; }
-  catch(e){ console.error(e); IMP.foto=null; $('impFoto').innerHTML=''; toast('Não foi possível ler essa foto.',true); }
-  preparandoFoto=false;
+  const fs=[...(inp.files||[])]; inp.value=''; if(!fs.length) return;
+  IMP.fotos=IMP.fotos||[];
+  preparandoFoto=true; desenharFotosImport(fs.length);
+  for(const f of fs){ try{ IMP.fotos.push(await comprimir(f)); }catch(e){ console.error(e); toast(`Não foi possível ler "${f.name}".`,true); } }
+  preparandoFoto=false; desenharFotosImport();
+}
+function desenharFotosImport(carregando){
+  const el=$('impFoto'); if(!el) return;
+  el.innerHTML=`<div class="fotosimp">${(IMP.fotos||[]).map((f,i)=>`<div class="fotoimp"><img src="${f}" alt="Folha ${i+1}"><span>Folha ${i+1}</span><button type="button" class="icon-btn" title="Tirar" onclick="IMP.fotos.splice(${i},1);desenharFotosImport()">${I.x}</button></div>`).join('')}</div>
+    ${carregando?`<div class="ajuda">Preparando ${carregando} foto(s)…</div>`:(IMP.fotos||[]).length?`<div class="ajuda">${IMP.fotos.length} folha(s). Para acrescentar mais, escolha de novo no campo acima.</div>`:''}`;
 }
 function comprimir(file){
   return new Promise((ok,erro)=>{
@@ -800,10 +812,12 @@ async function gravarImport(f){
   if(ls.some(l=>!l.placa||!l.data)){ toast('Há linhas sem placa ou sem data.',true); return false; }
   if(preparandoFoto){ toast('Aguarde a foto terminar de carregar.',true); return false; }
   try{
-    const batch=db.batch(); let fotoId='';
-    if(IMP.foto){ fotoId=uid(); batch.set(db.collection('fotos').doc(fotoId),{img:IMP.foto, tipo:'folha', motoristaId:motId, criado:Date.now()}); }
+    // cada foto num documento próprio (uma por vez, para não passar do limite de envio)
+    const fotoIds=[];
+    for(const img of (IMP.fotos||[])){ const fid=uid(); await db.collection('fotos').doc(fid).set({img, tipo:'folha', motoristaId:motId, criado:Date.now()}); fotoIds.push(fid); }
+    const batch=db.batch(), fotoId=fotoIds[0]||'';
     const agora=Date.now();
-    ls.forEach((l,i)=>batch.set(db.collection('viagens').doc(uid()+i),{data:l.data, motoristaId:motId, placa:fmtPlaca(l.placa), rota:l.rota, kmSaida:l.kmSaida, kmChegada:l.kmChegada, km:l.km, bocas:l.bocas, carga:l.carga, obs:l.obs, extra:false, valorExtra:0, fotoId, criado:agora+i}));
+    ls.forEach((l,i)=>batch.set(db.collection('viagens').doc(uid()+i),{data:l.data, motoristaId:motId, placa:fmtPlaca(l.placa), rota:l.rota, kmSaida:l.kmSaida, kmChegada:l.kmChegada, km:l.km, bocas:l.bocas, carga:l.carga, obs:l.obs, extra:false, valorExtra:0, fotoId, fotoIds, criado:agora+i}));
     await batch.commit();
     const ym=ls[0].data.slice(0,7); V.mes=ym; V.fMot=motId; V.fPlaca=''; pag='viagens'; history.replaceState(null,'','#viagens');
     toast(ls.length+' viagem(ns) gravada(s)');
