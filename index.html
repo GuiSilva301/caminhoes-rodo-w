@@ -203,6 +203,15 @@ td.act{text-align:right;white-space:nowrap}
 tr.arrastando{background:#eef4fa!important;box-shadow:0 6px 18px rgba(15,23,32,.18);position:relative;z-index:2}
 tr.arrastando .alca{cursor:grabbing;color:var(--ink)}
 body.arrastando-cx{user-select:none;cursor:grabbing}
+.cmp-g{display:grid;grid-template-columns:repeat(3,1fr);gap:22px}
+@media(max-width:900px){.cmp-g{grid-template-columns:1fr;gap:18px}}
+.cmp-t{font-weight:700;font-size:14px;margin-bottom:8px}
+.cmp-s{font-size:12px;color:var(--ink3);margin:-6px 0 8px}
+.cmp-l{display:grid;grid-template-columns:78px 1fr auto;gap:8px;align-items:center;margin:7px 0;font-size:13px}
+.cmp-n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink2)}
+.cmp-b{height:14px;background:var(--paper);border-radius:4px;overflow:hidden}
+.cmp-b i{display:block;height:100%;border-radius:4px}
+.cmp-v{font-variant-numeric:tabular-nums;font-weight:600;min-width:44px;text-align:right}
 .dtab{width:100%;border-collapse:collapse;font-size:13px;margin-top:10px}
 .dtab th,.dtab td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left}
 .dtab th{font-size:11.5px;color:var(--ink3);font-weight:700;text-transform:uppercase;letter-spacing:.03em}
@@ -755,6 +764,7 @@ R.viagens = () => {
     <div><div class="l">Extras</div><div class="v money">${ext.length}</div><div class="s">${brl(soma(ext,v=>v.valorExtra))}</div></div>
   </div>
   ${painelPorCaminhao(vs)}
+  ${painelComparativo(vs)}
   <div class="panel">${mesesCal.length>3?`<div class="vazio" style="padding:18px">O período tem ${mesesCal.length} meses: o calendário fica escondido. As viagens estão na lista abaixo.</div>`:mesesCal.map(m=>(mesesCal.length>1?`<h2 style="margin:${m===mesesCal[0]?'0':'22px'} 0 10px">${mesNomeCap(m)}</h2>`:'')+calMes(m,vs)).join('')}
     ${motsNoMes.length?`<div class="legenda">${motsNoMes.map(id=>`<span><i style="background:${corDe(id)}"></i>${esc(mot(id).nome)}</span>`).join('')}<span><i style="background:#fff;outline:2px solid var(--amber)"></i>dia com viagem extra</span></div>`:''}
   </div>
@@ -771,6 +781,20 @@ function viagensPorCaminhao(vs){
 }
 function viagensPorEixo(vs){
   return ['truck','toco',''].map(e=>{ const a=vs.filter(v=>eixoDe(v.placa)===e); return {eixo:e, vs:a, n:a.length, km:soma(a,v=>v.km)}; }).filter(x=>x.n);
+}
+function painelComparativo(vs){
+  const g={}; vs.forEach(v=>{ (g[v.motoristaId]=g[v.motoristaId]||[]).push(v); });
+  const ds=Object.entries(g).map(([id,a])=>{ const ck=a.filter(v=>num(v.km)>0), km=soma(ck,v=>num(v.km));
+    return {id, nome:mot(id).nome, n:a.length, km, media:ck.length?km/ck.length:0, semKm:a.length-ck.length}; });
+  if(ds.length<2) return '';
+  const graf=(tit, campo, fmt, sub)=>{ const lista=[...ds].sort((a,b)=>b[campo]-a[campo]), max=Math.max(...lista.map(d=>d[campo]))||1;
+    return `<div class="cmp"><div class="cmp-t">${tit}</div>${sub?`<div class="cmp-s">${sub}</div>`:''}
+      ${lista.map(d=>`<div class="cmp-l"><span class="cmp-n" title="${esc(d.nome)}">${esc(d.nome.split(' ')[0])}</span><span class="cmp-b"><i style="width:${Math.max(d[campo]/max*100, d[campo]?2:0).toFixed(1)}%;background:${corDe(d.id)}"></i></span><span class="cmp-v">${fmt(d[campo])}</span></div>`).join('')}</div>`; };
+  const semKm=ds.filter(d=>d.semKm);
+  return `<div class="panel"><div class="panel-h"><div><h2>Comparativo dos motoristas</h2><p class="sub">${periodoAtivo()?periodoTxt():mesNomeCap(V.mes)} · ${ds.length} motoristas${placasFiltro().length?' · '+esc(nomeFiltroPlacas()):''}</p></div></div>
+    <div class="cmp-g">${graf('Viagens','n',x=>inteiro(x))}${graf('Km rodados','km',x=>inteiro(x))}${graf('Média de km por viagem','media',x=>dec(Math.round(x*10)/10))}</div>
+    ${semKm.length?`<div class="ajuda" style="margin-top:10px">Viagens sem km anotado (${semKm.map(d=>esc(d.nome.split(' ')[0])+': '+d.semKm).join(', ')}) contam no número de viagens, mas ficam fora do km e da média.</div>`:''}
+  </div>`;
 }
 function painelPorCaminhao(vs){
   if(!vs.length) return '';
