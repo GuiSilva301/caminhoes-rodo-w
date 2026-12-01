@@ -728,7 +728,7 @@ function formImportar(){
     corpo:`<div class="fg">
       <label class="field"><span>Motorista da folha</span><select class="inp" name="mot" required onchange="previaImport()"><option value="">Escolha…</option>${optsMot(V.fMot)}</select></label>
       <label class="field"><span>Fotos das folhas (opcional, pode escolher várias)</span><input class="inp" type="file" name="foto" accept="image/*" multiple onchange="lerFotoImport(this)"></label>
-      <label class="field full"><span>Texto da leitura</span><textarea class="inp" name="txt" placeholder="01/10/2026;Calp;485446;485615;169;4;10210;MTS-5J31;" oninput="previaImport()"></textarea>
+      <label class="field full"><span>Texto da leitura</span><textarea class="inp" name="txt" placeholder="Cole aqui o texto que o Claude devolver (exemplo de linha: 01/10/2026;Calp;485446;485615;169;4;10210;MTS-5J31;)" oninput="previaImport()"></textarea>
       <div class="ajuda">Uma viagem por linha: data; rota; km saída; km chegada; km; bocas; carga; placa; observação.</div></label>
     </div>
     <div id="impFoto"></div>
@@ -808,6 +808,7 @@ function desenharPrevia(){
 async function gravarImport(f){
   const motId=f.mot.value, ls=(IMP&&IMP.linhas||[]).filter(l=>l.importar);
   if(!motId){ toast('Escolha o motorista da folha.',true); return false; }
+  if(!f.txt.value.trim()){ toast('A caixa “Texto da leitura” está vazia. Mande as fotos no chat do Claude e cole aqui o texto que ele devolver.',true); f.txt.focus(); return false; }
   if(!ls.length){ toast('Nenhuma linha marcada para gravar.',true); return false; }
   if(ls.some(l=>!l.placa||!l.data)){ toast('Há linhas sem placa ou sem data.',true); return false; }
   if(preparandoFoto){ toast('Aguarde a foto terminar de carregar.',true); return false; }
