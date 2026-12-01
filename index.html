@@ -89,6 +89,10 @@ main{margin-left:var(--side);padding:32px 40px 80px;max-width:calc(1180px + var(
 .faixa{display:grid;grid-template-columns:repeat(4,1fr);background:var(--surface);border:1px solid var(--line);border-radius:var(--r-l);margin-bottom:16px}
 .faixa>div{padding:18px 20px}
 .faixa.f3{grid-template-columns:repeat(3,1fr)}
+.periodo{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.periodo label{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--ink2);font-weight:600}
+.periodo .inp{width:auto}
+.cal .d.forap{opacity:.38}
 .msel{position:relative}
 .msel-b{display:flex;align-items:center;gap:8px;justify-content:space-between;min-width:220px;cursor:pointer;text-align:left;font:inherit}
 .msel-b.on{border-color:#2b5f8a;color:#1c4466;font-weight:600}
@@ -654,22 +658,44 @@ document.addEventListener('click', e=>{ if(V.plOpen && !e.target.closest('#msel'
 function viagensFiltradas(ym){
   return viagens.filter(v=>noMes(v.data,ym) && (!V.fMot||v.motoristaId===V.fMot) && noFiltroPlaca(v.placa)).sort(ordViagem);
 }
-R.viagens = () => {
-  const ym=V.mes, vs=viagensFiltradas(ym);
-  const [y,m]=ym.split('-').map(Number), prim=new Date(y,m-1,1), nDias=new Date(y,m,0).getDate(), ini=prim.getDay();
+/* período: padrão é o mês do seletor; com V.vDe e V.vAte preenchidos vale o intervalo de datas */
+const periodoAtivo = () => !!(V.vDe && V.vAte);
+function viagensDaTela(){
+  if(!periodoAtivo()) return viagensFiltradas(V.mes);
+  return viagens.filter(v=>v.data>=V.vDe && v.data<=V.vAte && (!V.fMot||v.motoristaId===V.fMot) && noFiltroPlaca(v.placa)).sort(ordViagem);
+}
+const periodoTxt = () => periodoAtivo()?`${br(V.vDe)} a ${br(V.vAte)}`:mesNomeCap(V.mes);
+function usarPeriodo(){ const [y,m]=V.mes.split('-').map(Number); V.vDe=V.mes+'-01'; V.vAte=V.mes+'-'+pad(new Date(y,m,0).getDate()); render(); }
+function mudarPeriodo(campo, val){
+  if(!val) return; V[campo]=val;
+  if(V.vDe>V.vAte){ const t=V.vDe; V.vDe=V.vAte; V.vAte=t; }
+  V.mes=V.vDe.slice(0,7); render();
+}
+function sairPeriodo(){ V.mes=(V.vDe||V.mes).slice(0,7); V.vDe=''; V.vAte=''; render(); }
+function seletorPeriodo(){
+  if(!periodoAtivo()) return `${seletorMes()}<button class="btn ghost sm" onclick="usarPeriodo()" title="Escolher de uma data até outra">${I.viagens}Por data</button>`;
+  return `<div class="periodo"><label><span>De</span><input class="inp" type="date" value="${V.vDe}" onchange="mudarPeriodo('vDe',this.value)" aria-label="Data inicial"></label><label><span>até</span><input class="inp" type="date" value="${V.vAte}" onchange="mudarPeriodo('vAte',this.value)" aria-label="Data final"></label><button class="btn ghost sm" onclick="sairPeriodo()">Voltar para o mês</button></div>`;
+}
+function calMes(ym, vs){
+  const [y,m]=ym.split('-').map(Number), prim=new Date(y,m-1,1), nDias=new Date(y,m,0).getDate(), ini=prim.getDay(), per=periodoAtivo();
   let cel=DIAS.map(d=>`<div class="dow">${d}</div>`).join('');
   for(let i=0;i<ini;i++) cel+=`<div class="d fora"></div>`;
   for(let d=1; d<=nDias; d++){
-    const ds=ym+'-'+pad(d), dv=vs.filter(v=>v.data===ds);
+    const ds=ym+'-'+pad(d), dv=vs.filter(v=>v.data===ds), foraP=per&&(ds<V.vDe||ds>V.vAte);
     const grupos={}; dv.forEach(v=>{ (grupos[v.motoristaId]=grupos[v.motoristaId]||[]).push(v); });
     const chips=Object.entries(grupos).map(([id,a])=>`<span class="chip ${a.some(v=>v.extra)?'x':''}" style="background:${corDe(id)}" title="${esc(mot(id).nome)}: ${a.length} viagem(ns)">${esc(mot(id).nome.split(' ')[0])}${a.length>1?' ×'+a.length:''}</span>`).join('');
-    cel+=`<button type="button" class="d ${ds===hoje()?'hoje':''}" onclick="abrirDia('${ds}')"><span class="n">${d}${dv.length?`<span class="q">${dv.length}</span>`:''}</span><span class="chips">${chips}</span></button>`;
+    cel+=`<button type="button" class="d ${ds===hoje()?'hoje':''} ${foraP?'forap':''}" onclick="abrirDia('${ds}')"><span class="n">${d}${dv.length?`<span class="q">${dv.length}</span>`:''}</span><span class="chips">${chips}</span></button>`;
   }
+  return `<div class="cal">${cel}</div>`;
+}
+R.viagens = () => {
+  const ym=V.mes, vs=viagensDaTela(), per=periodoAtivo();
+  const mesesCal=per?mesesEntre(V.vDe.slice(0,7),V.vAte.slice(0,7)):[ym];
   const motsNoMes=[...new Set(vs.map(v=>v.motoristaId))];
   const ext=vs.filter(v=>v.extra);
   return `
   <div class="head"><div><h1>Viagens</h1><p>Toque num dia para ver, corrigir ou acrescentar viagens. Marque as extras na lista abaixo do calendário.</p></div>
-    <div class="tools">${seletorMes()}<button class="btn sec" onclick="docViagens()" ${vs.length?'':'disabled'}>${I.pdf}Documento</button><button class="btn sec" onclick="formImportar()">${I.importar}Importar folha</button><button class="btn" onclick="formViagem()">${I.lancar}Nova viagem</button></div></div>
+    <div class="tools">${seletorPeriodo()}<button class="btn sec" onclick="docViagens()" ${vs.length?'':'disabled'}>${I.pdf}Documento</button><button class="btn sec" onclick="formImportar()">${I.importar}Importar folha</button><button class="btn" onclick="formViagem()">${I.lancar}Nova viagem</button></div></div>
   <div class="tools" style="margin-bottom:12px">
     <select class="inp" onchange="V.fMot=this.value;render()" aria-label="Filtrar por motorista">${optsMot(V.fMot,'Todos os motoristas')}</select>
     ${filtroPlacas()}
@@ -682,11 +708,11 @@ R.viagens = () => {
     <div><div class="l">Extras</div><div class="v money">${ext.length}</div><div class="s">${brl(soma(ext,v=>v.valorExtra))}</div></div>
   </div>
   ${painelPorCaminhao(vs)}
-  <div class="panel"><div class="cal">${cel}</div>
+  <div class="panel">${mesesCal.length>3?`<div class="vazio" style="padding:18px">O período tem ${mesesCal.length} meses: o calendário fica escondido. As viagens estão na lista abaixo.</div>`:mesesCal.map(m=>(mesesCal.length>1?`<h2 style="margin:${m===mesesCal[0]?'0':'22px'} 0 10px">${mesNomeCap(m)}</h2>`:'')+calMes(m,vs)).join('')}
     ${motsNoMes.length?`<div class="legenda">${motsNoMes.map(id=>`<span><i style="background:${corDe(id)}"></i>${esc(mot(id).nome)}</span>`).join('')}<span><i style="background:#fff;outline:2px solid var(--amber)"></i>dia com viagem extra</span></div>`:''}
   </div>
-  <div class="panel"><div class="panel-h"><div><h2>Lista do mês</h2><p class="sub">Marque a caixa “Extra” nas viagens que vão ser pagas à parte e informe o valor.</p></div></div>
-    ${vs.length?tabelaViagens(vs):`<div class="vazio">Nenhuma viagem em ${mesNome(ym)}${V.fMot||V.fPlaca?' com esses filtros':''}.<br><button class="btn" onclick="formImportar()">Importar folha do motorista</button></div>`}
+  <div class="panel"><div class="panel-h"><div><h2>${per?'Lista do período':'Lista do mês'}</h2><p class="sub">Marque a caixa “Extra” nas viagens que vão ser pagas à parte e informe o valor.</p></div></div>
+    ${vs.length?tabelaViagens(vs):`<div class="vazio">Nenhuma viagem ${per?'de '+periodoTxt():'em '+mesNome(ym)}${V.fMot||V.fPlaca?' com esses filtros':''}.<br><button class="btn" onclick="formImportar()">Importar folha do motorista</button></div>`}
   </div>`;
 };
 const eixoNome = e => e==='toco'?'Toco':e==='truck'?'Truck':'';
@@ -702,7 +728,7 @@ function viagensPorEixo(vs){
 function painelPorCaminhao(vs){
   if(!vs.length) return '';
   const pc=viagensPorCaminhao(vs), pe=viagensPorEixo(vs), semEixo=pc.some(c=>c.placa&&!c.eixo), tf=pc.some(c=>c.frete);
-  return `<div class="panel"><div class="panel-h"><div><h2>Por caminhão</h2><p class="sub">Quantas viagens ${V.fMot?esc(mot(V.fMot).nome.split(' ')[0])+' fez':'foram feitas'} em cada caminhão neste mês. Toque numa placa para ver só ela.</p></div></div>
+  return `<div class="panel"><div class="panel-h"><div><h2>Por caminhão</h2><p class="sub">Quantas viagens ${V.fMot?esc(mot(V.fMot).nome.split(' ')[0])+' fez':'foram feitas'} em cada caminhão ${periodoAtivo()?'de '+periodoTxt():'neste mês'}. Toque numa placa para ver só ela.</p></div></div>
     <div class="tw"><table><thead><tr><th>Caminhão</th><th>Toco/truck</th><th class="n">Viagens</th><th class="n">Km</th><th class="n hide-m">Carga</th>${tf?'<th class="n">Frete</th>':''}<th class="n hide-m">Extras</th></tr></thead><tbody>
     ${pc.map(c=>`<tr ${c.placa?`style="cursor:pointer" onclick="V.fPlaca='${esc(c.placa)}';render()"`:''}><td>${c.placa?placaTag(c.placa):'<span class="muted">Sem placa</span>'}</td><td>${c.eixo?eixoNome(c.eixo):'<span class="tag t-mut">não informado</span>'}</td><td class="n money"><b>${c.n}</b></td><td class="n">${inteiro(c.km)}</td><td class="n hide-m">${cargaResumo(c.vs)}</td>${tf?`<td class="n money">${c.frete?brl(c.frete):''}</td>`:''}<td class="n hide-m">${c.ext.length||''}</td></tr>`).join('')}
     </tbody>${pe.length>1||pe[0]&&pe[0].eixo?`<tfoot>${pe.map(e=>`<tr><td colspan="2">${e.eixo?'Total '+eixoNome(e.eixo).toLowerCase():'Sem toco/truck informado'}</td><td class="n">${e.n}</td><td class="n">${inteiro(e.km)}</td><td class="n hide-m">${cargaResumo(e.vs)}</td>${tf?`<td class="n money">${brl(soma(e.vs,v=>num(v.frete)))}</td>`:''}<td class="hide-m"></td></tr>`).join('')}</tfoot>`:''}</table></div>
@@ -1525,7 +1551,7 @@ function pdfTabelas(r, arquivo){
   doc.save(arquivo); toast('PDF baixado');
 }
 function docViagens(){
-  const ym=V.mes, vs=viagensFiltradas(ym); if(!vs.length){ toast('Nenhuma viagem para o documento.',true); return; }
+  const ym=V.mes, vs=viagensDaTela(), per=periodoAtivo(); if(!vs.length){ toast('Nenhuma viagem para o documento.',true); return; }
   const quem=V.fMot?mot(V.fMot).nome:'Todos os motoristas', placa=nomeFiltroPlacas(true);
   const pc=viagensPorCaminhao(vs), pe=viagensPorEixo(vs), ext=vs.filter(v=>v.extra), tf=vs.some(v=>num(v.frete)>0), F=(a)=>tf?[a]:[];
   const resumo={titulo:'Resumo por caminhão', cols:[{t:'Caminhão',tipo:'txt'},{t:'Toco/truck',tipo:'txt'},{t:'Viagens',tipo:'int'},{t:'Km',tipo:'int'},{t:'Carga',tipo:'txt',peso:1.4},...F({t:'Frete',tipo:'brl',peso:1.2}),{t:'Extras',tipo:'int'}],
@@ -1534,9 +1560,9 @@ function docViagens(){
       ['Total geral','',vs.length,soma(vs,v=>v.km),cargaResumo(vs),...F(r2(soma(vs,v=>num(v.frete)))),ext.length]]};
   const lista={titulo:'Viagens', cols:[{t:'Data',tipo:'txt',peso:.9},...(V.fMot?[]:[{t:'Motorista',tipo:'txt',peso:1.3}]),{t:'Caminhão',tipo:'txt',peso:1},{t:'Toco/truck',tipo:'txt',peso:.8},{t:'Rota',tipo:'txt',peso:1.1},{t:'Km saida',tipo:'int'},{t:'Km chegada',tipo:'int'},{t:'Km',tipo:'int',peso:.7},{t:'Bocas',tipo:'int',peso:.6},{t:'Carga',tipo:'txt',peso:1},...F({t:'Frete',tipo:'brl',peso:1}),{t:'Extra',tipo:'brl',peso:.9}],
     linhas:vs.map(v=>[br(v.data),...(V.fMot?[]:[mot(v.motoristaId).nome]),fmtPlaca(v.placa),eixoNome(eixoDe(v.placa)),v.rota||'',v.kmSaida||'',v.kmChegada||'',v.km||0,v.bocas||'',v.carga?inteiro(v.carga)+' '+unidade(v.placa):'',...F(num(v.frete)||''),v.extra?v.valorExtra:''])};
-  const sub=[quem, placa, mesNomeCap(ym)].filter(Boolean).join(' · ');
-  const arq=('viagens_'+tiraAc(quem).toLowerCase().replace(/[^a-z0-9]+/g,'_')+(placasFiltro().length?'_'+(placasFiltro().length===1?normPlaca(placa):tiraAc(placa).toLowerCase().replace(/[^a-z0-9]+/g,'_')):'')+'_'+ym).replace(/_+/g,'_').toLowerCase()+'.pdf';
-  pdfTabelas({titulo:'Viagens do mes', sub, blocos:[resumo, lista]}, arq);
+  const sub=[quem, placa, periodoTxt()].filter(Boolean).join(' · ');
+  const arq=('viagens_'+tiraAc(quem).toLowerCase().replace(/[^a-z0-9]+/g,'_')+(placasFiltro().length?'_'+(placasFiltro().length===1?normPlaca(placa):tiraAc(placa).toLowerCase().replace(/[^a-z0-9]+/g,'_')):'')+'_'+(per?V.vDe+'_a_'+V.vAte:ym)).replace(/_+/g,'_').toLowerCase()+'.pdf';
+  pdfTabelas({titulo:per?'Viagens do periodo':'Viagens do mes', sub, blocos:[resumo, lista]}, arq);
 }
 
 R.manutencao = () => {
