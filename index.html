@@ -449,6 +449,7 @@ const I = {
   dir:'<svg class="i" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>',
   editar:'<svg class="i" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4z"/></svg>',
   lixo:'<svg class="i" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>',
+  planilha:'<svg class="i" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M4 9h16M4 15h16M10 3v18"/></svg>',
   pdf:'<svg class="i" viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>',
   foto:'<svg class="i" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-8 8"/></svg>',
   x:'<svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>'
@@ -751,7 +752,7 @@ R.viagens = () => {
   const ext=vs.filter(v=>v.extra);
   return `
   <div class="head"><div><h1>Viagens</h1><p>Toque num dia para ver, corrigir ou acrescentar viagens. Marque as extras na lista abaixo do calendário.</p></div>
-    <div class="tools">${seletorPeriodo()}<button class="btn sec" onclick="docViagens()" ${vs.length?'':'disabled'}>${I.pdf}Documento</button><button class="btn sec" onclick="formImportar()">${I.importar}Importar folha</button><button class="btn" onclick="formViagem()">${I.lancar}Nova viagem</button></div></div>
+    <div class="tools">${seletorPeriodo()}<button class="btn sec" onclick="docViagens()" ${vs.length?'':'disabled'} title="Resumo por caminhão e lista de viagens em PDF">${I.pdf}PDF</button><button class="btn sec" onclick="excelViagens()" ${vs.length?'':'disabled'} title="Resumo por caminhão e lista de viagens em planilha do Excel">${I.planilha}Excel</button><button class="btn sec" onclick="formImportar()">${I.importar}Importar folha</button><button class="btn" onclick="formViagem()">${I.lancar}Nova viagem</button></div></div>
   <div class="tools" style="margin-bottom:12px">
     ${filtroMots()}
     ${filtroPlacas()}
@@ -1718,6 +1719,73 @@ function pdfTabelas(r, arquivo){
   const n=doc.getNumberOfPages?doc.getNumberOfPages():1;
   for(let i=1;i<=n;i++){ if(doc.setPage) doc.setPage(i); doc.setFont('helvetica','normal'); doc.setFontSize(7.5); doc.setTextColor(130,140,150); doc.text(`Emitido em ${br(hoje())} · página ${i} de ${n}`,PW/2,PH-6,{align:'center'}); }
   doc.save(arquivo); toast('PDF baixado');
+}
+/* ---------- Planilha Excel (.xlsx) feita no próprio navegador, sem biblioteca ---------- */
+const CRC_T=(()=>{ const t=new Uint32Array(256); for(let n=0;n<256;n++){ let c=n; for(let k=0;k<8;k++) c=c&1?0xEDB88320^(c>>>1):c>>>1; t[n]=c>>>0; } return t; })();
+function crc32(b){ let c=0xFFFFFFFF; for(let i=0;i<b.length;i++) c=CRC_T[(c^b[i])&255]^(c>>>8); return (c^0xFFFFFFFF)>>>0; }
+function zipStore(arqs){
+  const enc=new TextEncoder(), partes=[], central=[]; let off=0;
+  const u16=n=>[n&255,(n>>>8)&255], u32=n=>[n&255,(n>>>8)&255,(n>>>16)&255,(n>>>24)&255];
+  arqs.forEach(({nome,texto})=>{ const nm=enc.encode(nome), d=enc.encode(texto), c=crc32(d);
+    const loc=new Uint8Array([...u32(0x04034b50),...u16(20),...u16(0x0800),...u16(0),...u16(0),...u16(0x21),...u32(c),...u32(d.length),...u32(d.length),...u16(nm.length),...u16(0)]);
+    partes.push(loc,nm,d);
+    central.push(new Uint8Array([...u32(0x02014b50),...u16(20),...u16(20),...u16(0x0800),...u16(0),...u16(0),...u16(0x21),...u32(c),...u32(d.length),...u32(d.length),...u16(nm.length),...u16(0),...u16(0),...u16(0),...u16(0),...u32(0),...u32(off)]), nm);
+    off+=loc.length+nm.length+d.length; });
+  const tamC=central.reduce((a,x)=>a+x.length,0);
+  const fim=new Uint8Array([...u32(0x06054b50),...u16(0),...u16(0),...u16(arqs.length),...u16(arqs.length),...u32(tamC),...u32(off),...u16(0)]);
+  return new Blob([...partes,...central,fim],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+}
+/* linhas: arrays de células; célula = valor ou {v, s} com s: 'tit','sub','neg','cab','int','brl','data','negint','negbrl' */
+function xlsxBlob(nomeAba, linhas, larguras){
+  const ST={tit:2,sub:9,neg:1,cab:6,int:3,brl:4,data:5,negint:7,negbrl:8};
+  const xe=t=>String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g,'');
+  const col=i=>{ let s=''; i++; while(i){ const m=(i-1)%26; s=String.fromCharCode(65+m)+s; i=Math.floor((i-1)/26); } return s; };
+  const serial=iso=>{ const [y,m,d]=iso.split('-').map(Number); return Math.round((Date.UTC(y,m-1,d)-Date.UTC(1899,11,30))/864e5); };
+  const rows=linhas.map((l,ri)=>`<row r="${ri+1}">${l.map((c,ci)=>{ if(c===null||c===undefined||c==='') return '';
+      const o=(typeof c==='object')?c:{v:c}, ref=col(ci)+(ri+1), s=o.s?` s="${ST[o.s]}"`:'';
+      if(o.s==='data') return `<c r="${ref}"${s}><v>${serial(o.v)}</v></c>`;
+      if(typeof o.v==='number'&&isFinite(o.v)) return `<c r="${ref}"${s}><v>${o.v}</v></c>`;
+      return `<c r="${ref}"${s} t="inlineStr"><is><t xml:space="preserve">${xe(o.v)}</t></is></c>`; }).join('')}</row>`).join('');
+  const cols=larguras?`<cols>${larguras.map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join('')}</cols>`:'';
+  const arqs=[
+    {nome:'[Content_Types].xml', texto:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>'},
+    {nome:'_rels/.rels', texto:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'},
+    {nome:'xl/workbook.xml', texto:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="${xe(nomeAba.slice(0,31))}" sheetId="1" r:id="rId1"/></sheets></workbook>`},
+    {nome:'xl/_rels/workbook.xml.rels', texto:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'},
+    {nome:'xl/styles.xml', texto:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="3"><numFmt numFmtId="164" formatCode="#,##0"/><numFmt numFmtId="165" formatCode="&quot;R$&quot; #,##0.00"/><numFmt numFmtId="166" formatCode="dd/mm/yyyy"/></numFmts><fonts count="4"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="15"/><name val="Calibri"/></font><font><sz val="10"/><color rgb="FF667788"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE3EAF0"/></patternFill></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="10"><xf/><xf fontId="1" applyFont="1"/><xf fontId="2" applyFont="1"/><xf numFmtId="164" applyNumberFormat="1"/><xf numFmtId="165" applyNumberFormat="1"/><xf numFmtId="166" applyNumberFormat="1"/><xf fontId="1" fillId="2" applyFont="1" applyFill="1"/><xf numFmtId="164" fontId="1" applyNumberFormat="1" applyFont="1"/><xf numFmtId="165" fontId="1" applyNumberFormat="1" applyFont="1"/><xf fontId="3" applyFont="1"/></cellXfs></styleSheet>'},
+    {nome:'xl/worksheets/sheet1.xml', texto:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">${cols}<sheetData>${rows}</sheetData></worksheet>`}
+  ];
+  return zipStore(arqs);
+}
+function baixarBlob(blob, nome){ const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=nome; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),4000); }
+function nomeArqViagens(ext){
+  const per=periodoAtivo(), quem=nomeFiltroMots(true)||'Todos os motoristas', placa=nomeFiltroPlacas(true);
+  return ('viagens_'+tiraAc(quem).toLowerCase().replace(/[^a-z0-9]+/g,'_')+(placasFiltro().length?'_'+(placasFiltro().length===1?normPlaca(placa):tiraAc(placa).toLowerCase().replace(/[^a-z0-9]+/g,'_')):'')+'_'+(per?V.vDe+'_a_'+V.vAte:V.mes)).replace(/_+/g,'_').toLowerCase()+'.'+ext;
+}
+function excelViagens(){
+  const vs=viagensDaTela(); if(!vs.length){ toast('Nenhuma viagem para a planilha.',true); return; }
+  const um=motsFiltro().length===1, quem=nomeFiltroMots(true)||'Todos os motoristas', placa=nomeFiltroPlacas(true);
+  const pc=viagensPorCaminhao(vs), pe=viagensPorEixo(vs), tf=vs.some(v=>num(v.frete)>0), te=vs.some(v=>v.extra);
+  const und=a=>{ const u=[...new Set(a.filter(v=>num(v.carga)).map(v=>unidade(v.placa)))]; return u.length===1?u[0]:u.length?'misto':''; };
+  const carga=a=>{ const u=und(a); return u==='misto'?{v:cargaResumo(a)}:soma(a,v=>num(v.carga)); };
+  const L=[];
+  L.push([{v:'Rodo W · '+(periodoAtivo()?'Viagens do período':'Viagens do mês'),s:'tit'}]);
+  L.push([{v:[quem, placa, periodoTxt()].filter(Boolean).join(' · ')+' · emitido em '+br(hoje()),s:'sub'}]);
+  L.push([]);
+  L.push([{v:'Resumo por caminhão',s:'neg'}]);
+  L.push(['Caminhão','Toco/truck','Viagens','Km','Carga','Unid.',...(tf?['Frete (R$)']:[]),...(te?['Extras']:[])].map(v=>({v,s:'cab'})));
+  pc.forEach(c=>L.push([c.placa||'Sem placa', eixoNome(c.eixo)||'Não informado', {v:c.n,s:'int'}, {v:c.km,s:'int'}, (x=>typeof x==='number'?{v:x,s:'int'}:x)(carga(c.vs)), und(c.vs), ...(tf?[{v:c.frete,s:'brl'}]:[]), ...(te?[{v:c.ext.length,s:'int'}]:[])]));
+  const tot=(nome,a)=>[{v:nome,s:'neg'}, '', {v:a.length,s:'negint'}, {v:soma(a,v=>num(v.km)),s:'negint'}, (x=>typeof x==='number'?{v:x,s:'negint'}:{v:x.v,s:'neg'})(carga(a)), und(a), ...(tf?[{v:r2(soma(a,v=>num(v.frete))),s:'negbrl'}]:[]), ...(te?[{v:a.filter(v=>v.extra).length,s:'negint'}]:[])];
+  if(pe.length>1||(pe[0]&&pe[0].eixo)) pe.forEach(e=>L.push(tot(e.eixo?'Total '+eixoNome(e.eixo).toLowerCase():'Sem toco/truck', e.vs)));
+  L.push(tot('Total geral', vs));
+  L.push([]);
+  L.push([{v:'Viagens',s:'neg'}]);
+  L.push(['Data',...(um?[]:['Motorista']),'Caminhão','Toco/truck','Rota','Km saída','Km chegada','Km','Bocas','Carga','Unid.',...(tf?['Frete (R$)']:[]),'Extra','Valor extra (R$)','Observação'].map(v=>({v,s:'cab'})));
+  vs.forEach(v=>L.push([{v:v.data,s:'data'}, ...(um?[]:[mot(v.motoristaId).nome]), fmtPlaca(v.placa), eixoNome(eixoDe(v.placa)), v.rota||'',
+    num(v.kmSaida)?{v:num(v.kmSaida),s:'int'}:'', num(v.kmChegada)?{v:num(v.kmChegada),s:'int'}:'', {v:num(v.km),s:'int'}, num(v.bocas)?{v:num(v.bocas),s:'int'}:'',
+    num(v.carga)?{v:num(v.carga),s:'int'}:'', num(v.carga)?unidade(v.placa):'', ...(tf?[num(v.frete)?{v:num(v.frete),s:'brl'}:'']:[]), v.extra?'Sim':'', v.extra&&num(v.valorExtra)?{v:num(v.valorExtra),s:'brl'}:'', v.obs||'']));
+  const larg=[13,...(um?[]:[16]),12,12,16,11,12,9,8,11,7,...(tf?[13]:[]),7,15,30];
+  baixarBlob(xlsxBlob('Viagens', L, larg), nomeArqViagens('xlsx')); toast('Planilha do Excel baixada');
 }
 function docViagens(){
   const ym=V.mes, vs=viagensDaTela(), per=periodoAtivo(); if(!vs.length){ toast('Nenhuma viagem para o documento.',true); return; }
