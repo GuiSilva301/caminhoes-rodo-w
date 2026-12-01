@@ -196,8 +196,13 @@ td.act{text-align:right;white-space:nowrap}
 .rateio{display:grid;grid-template-columns:1fr 130px 32px;gap:8px;align-items:center;margin-top:6px}
 .descl{display:grid;grid-template-columns:1.5fr 1fr 120px 32px;gap:8px;align-items:center;margin-top:6px}
 @media(max-width:640px){.descl{grid-template-columns:1fr 110px 32px}.descl .dsel{grid-column:1/2;grid-row:2}}
-.setas{display:inline-flex;gap:0;margin-right:6px;min-width:64px}
-.setas .icon-btn:disabled{opacity:.25;cursor:default}
+.cxtab .dh{width:30px;padding-left:4px!important;padding-right:0!important}
+.alca{display:inline-flex;align-items:center;justify-content:center;width:28px;height:32px;border-radius:6px;color:var(--ink3);cursor:grab;touch-action:none;user-select:none}
+.alca:hover{background:var(--paper);color:var(--ink)}
+.alca .i{width:18px;height:18px}
+tr.arrastando{background:#eef4fa!important;box-shadow:0 6px 18px rgba(15,23,32,.18);position:relative;z-index:2}
+tr.arrastando .alca{cursor:grabbing;color:var(--ink)}
+body.arrastando-cx{user-select:none;cursor:grabbing}
 .dtab{width:100%;border-collapse:collapse;font-size:13px;margin-top:10px}
 .dtab th,.dtab td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left}
 .dtab th{font-size:11.5px;color:var(--ink3);font-weight:700;text-transform:uppercase;letter-spacing:.03em}
@@ -417,8 +422,7 @@ const unidade = placa => (cam(placa)||{}).tipo==='leite' ? 'L' : 'kg';
 const tipoNome = t => t==='leite' ? 'Leite' : 'Ração';
 function toast(msg, erro){ const t=$('toast'); t.textContent=msg; t.className='on'+(erro?' err':''); clearTimeout(toast.h); toast.h=setTimeout(()=>t.className='',3000); }
 const I = {
-  cima:'<svg class="i" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg>',
-  baixo:'<svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></svg>',
+  alca:'<svg class="i" viewBox="0 0 24 24"><path d="M5 9h14M5 15h14"/></svg>',
   inicio:'<svg class="i" viewBox="0 0 24 24"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg>',
   lancar:'<svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
   viagens:'<svg class="i" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
@@ -570,6 +574,7 @@ let pag='inicio';
 const V = { mes: mesAtual(), fMot:'', fPlaca:'', lMot:'', gPlaca:'', abertos:{} };
 function ir(p, opts){ pag=p; if(opts) Object.assign(V,opts); fecharMais(); history.replaceState(null,'','#'+p); window.scrollTo(0,0); render(); }
 function render(){
+  if(window.ARRASTANDO){ window.RENDER_PENDENTE=true; return; }
   $('nav').innerHTML = PAGS.map(p=>p.g?`<div class="grp">${p.g}</div>`:`<button class="${pag===p.id?'on':''}" onclick="ir('${p.id}')">${I[p.i]}${p.nome}</button>`).join('');
   const tab=[['inicio','Início','inicio'],['viagens','Viagens','viagens'],['lancar','Lançar','lancar'],['fechamento','Mês','fechamento'],['mais','Mais','mais']];
   $('tabbar').innerHTML = tab.map(([id,n,ic])=>{
@@ -1224,13 +1229,41 @@ function caixaAutoTodos(ym){
 /* Ordem no caixa: por dia; dentro do dia, a ordem escolhida com as setas (cad.caixa.ordem) e, sem ela, a ordem de lançamento. */
 const ordKey = l => { const o=(cad.caixa.ordem||{})[l.id]; return o!==undefined&&o!==null ? o : tempo(l); };
 const ordCaixa = (a,b) => a.data.localeCompare(b.data) || ordKey(a)-ordKey(b);
-function moverCaixa(id, dir){
-  const c=caixaMes(V.mes), l=c.linhas.find(x=>x.id===id); if(!l) return;
-  const dia=c.linhas.filter(x=>x.data===l.data), i=dia.findIndex(x=>x.id===id), j=i+dir;
-  if(j<0||j>=dia.length){ toast(dir<0?'Já é o primeiro do dia. Para ir para outro dia, mude a data.':'Já é o último do dia. Para ir para outro dia, mude a data.',true); return; }
-  [dia[i],dia[j]]=[dia[j],dia[i]];
-  cad.caixa.ordem=cad.caixa.ordem||{}; dia.forEach((x,k)=>{ cad.caixa.ordem[x.id]=k; });
-  salvar(); render();
+function arrastarCaixa(ev){
+  const tr=ev.target.closest('tr[data-id]'), tb=$('cxBody'); if(!tr||!tb) return;
+  ev.preventDefault();
+  const diaOrig=tr.dataset.dia; let alvo=null, antes=false, moveu=false, rolar=0, raf=null;
+  window.ARRASTANDO=true; tr.classList.add('arrastando'); document.body.classList.add('arrastando-cx');
+  const posicionar=(x,y)=>{
+    const el=document.elementFromPoint(x,y), t=el&&el.closest('#cxBody tr[data-id]');
+    if(!t||t===tr) return;
+    const r=t.getBoundingClientRect(); antes=y<r.top+r.height/2; alvo=t; moveu=true;
+    tb.insertBefore(tr, antes?t:t.nextSibling);
+  };
+  const passo=()=>{ if(rolar){ window.scrollBy(0,rolar); } raf=rolar?requestAnimationFrame(passo):null; };
+  const mover=e=>{ posicionar(e.clientX,e.clientY);
+    const m=60; rolar=e.clientY<m?-12:e.clientY>innerHeight-m?12:0; if(rolar&&!raf) raf=requestAnimationFrame(passo); };
+  const soltar=()=>{
+    window.removeEventListener('pointermove',mover); window.removeEventListener('pointerup',soltar); window.removeEventListener('pointercancel',soltar);
+    rolar=0; window.ARRASTANDO=false; tr.classList.remove('arrastando'); document.body.classList.remove('arrastando-cx');
+    if(!moveu||!tr.isConnected){ if(window.RENDER_PENDENTE){ window.RENDER_PENDENTE=false; render(); } return; }
+    window.RENDER_PENDENTE=false;
+    const dia=alvo?alvo.dataset.dia:diaOrig, id=tr.dataset.id;
+    if(dia!==diaOrig){
+      if(/^(sal|ext|com|vale):/.test(id)){
+        const l=caixaAuto(V.mes).find(x=>x.id===id); if(!l){ render(); return; }
+        cad.caixa.ajustes=cad.caixa.ajustes||{}; const aj=cad.caixa.ajustes[id]||{};
+        const orig=l.ajustado?l.valorHolerite:l.valor, dOrig=l.dataOriginal||l.data;
+        if(r2(aj.valor??orig)===r2(orig) && dia===dOrig && !aj.obs) delete cad.caixa.ajustes[id];
+        else cad.caixa.ajustes[id]={valor:r2(aj.valor??orig), data:dia, obs:aj.obs||''};
+      } else { const l=cad.caixa.lancs.find(x=>x.id===id); if(!l){ render(); return; } l.data=dia; }
+    }
+    cad.caixa.ordem=cad.caixa.ordem||{};
+    [...tb.querySelectorAll('tr[data-id]')].filter(t=>(t===tr?dia:t.dataset.dia)===dia).forEach((t,k)=>{ cad.caixa.ordem[t.dataset.id]=k; });
+    salvar(); render();
+    if(dia!==diaOrig) toast('Passou para o dia '+brCurto(dia)+(/^(sal|ext|com|vale):/.test(id)?' (só no fluxo de caixa; o holerite não muda)':''));
+  };
+  window.addEventListener('pointermove',mover); window.addEventListener('pointerup',soltar); window.addEventListener('pointercancel',soltar);
 }
 function caixaMes(ym){
   const C=cad.caixa, ini=C.saldos[ym];
@@ -1262,14 +1295,13 @@ R.caixa = () => {
     <div><div class="l">Entradas</div><div class="v money pos">${brl(c.ent)}</div><div class="s">${brl(r2(c.ent-c.aReceber))} recebido · ${brl(c.aReceber)} a receber</div></div>
     <div><div class="l">Saídas</div><div class="v money neg">${brl(c.sai)}</div><div class="s">${brl(r2(c.sai-c.aPagar))} pago · ${brl(c.aPagar)} a pagar</div></div>
   </div>
-  <div class="panel">${c.linhas.length?`<div class="tw"><table><thead><tr><th>Dia</th><th>Descrição</th><th class="n hide-m">Valor</th><th class="n">Saldo</th><th class="hide-m">Pago</th><th class="hide-m"></th></tr></thead><tbody>
-    <tr><td class="muted">01/${ym.slice(5)}</td><td class="muted">Começo do mês</td><td class="hide-m"></td><td class="n money">${brl(c.inicio)}</td><td class="hide-m"></td><td class="hide-m"></td></tr>
-    ${c.linhas.map(l=>`<tr${l.pago?' style="opacity:.6"':''}><td>${brCurto(l.data)}</td><td style="cursor:pointer" onclick="${l.auto?`abrirAuto('${l.id}')`:`formCaixa('${l.id}')`}">${esc(l.desc)}${vincTags(l)}${l.ref&&!l.auto?` <span class="tag t-mut">ref. ${refTxt(l.ref)}</span>`:''}${clipBtn(l.anexos)}${l.auto?` <span class="tag t-acc">${l.auto==='vale'?'dos vales':l.auto==='comissao'?'comissão':'do fechamento'}</span>`:''}${l.ajustado?` <span class="tag t-warn" title="Holerite: ${brl(l.valorHolerite)}">ajustado no caixa</span>`:''}${l.pago?` <span class="tag t-ok nc">${l.tipo==='entrada'?'recebido':'pago'}</span>`:''}${l.obsAjuste?`<div class="muted" style="font-size:12px">${esc(l.obsAjuste)}</div>`:''}<div class="mob money ${l.tipo==='entrada'?'pos':'neg'}" style="font-size:13px">${l.tipo==='entrada'?'+':'−'}${brl(l.valor)}</div></td>
+  <div class="panel">${c.linhas.length?`<div class="tw"><table class="cxtab"><thead><tr><th class="dh"></th><th>Dia</th><th>Descrição</th><th class="n hide-m">Valor</th><th class="n">Saldo</th><th class="hide-m">Pago</th><th class="hide-m"></th></tr></thead><tbody id="cxBody">
+    <tr><td class="dh"></td><td class="muted">01/${ym.slice(5)}</td><td class="muted">Começo do mês</td><td class="hide-m"></td><td class="n money">${brl(c.inicio)}</td><td class="hide-m"></td><td class="hide-m"></td></tr>
+    ${c.linhas.map(l=>`<tr data-id="${esc(l.id)}" data-dia="${l.data}"${l.pago?' style="opacity:.6"':''}><td class="dh"><span class="alca" title="Arraste para mudar a ordem" onpointerdown="arrastarCaixa(event)">${I.alca}</span></td><td>${brCurto(l.data)}</td><td style="cursor:pointer" onclick="${l.auto?`abrirAuto('${l.id}')`:`formCaixa('${l.id}')`}">${esc(l.desc)}${vincTags(l)}${l.ref&&!l.auto?` <span class="tag t-mut">ref. ${refTxt(l.ref)}</span>`:''}${clipBtn(l.anexos)}${l.auto?` <span class="tag t-acc">${l.auto==='vale'?'dos vales':l.auto==='comissao'?'comissão':'do fechamento'}</span>`:''}${l.ajustado?` <span class="tag t-warn" title="Holerite: ${brl(l.valorHolerite)}">ajustado no caixa</span>`:''}${l.pago?` <span class="tag t-ok nc">${l.tipo==='entrada'?'recebido':'pago'}</span>`:''}${l.obsAjuste?`<div class="muted" style="font-size:12px">${esc(l.obsAjuste)}</div>`:''}<div class="mob money ${l.tipo==='entrada'?'pos':'neg'}" style="font-size:13px">${l.tipo==='entrada'?'+':'−'}${brl(l.valor)}</div></td>
       <td class="n money hide-m ${l.tipo==='entrada'?'pos':'neg'}">${l.tipo==='entrada'?'+':'−'}${brl(l.valor)}</td>
       <td class="n money ${l.saldo<0?'neg':''}"><b>${brl(l.saldo)}</b></td>
       <td class="hide-m"><label style="display:inline-flex;gap:6px;align-items:center;cursor:pointer;font-size:13px"><input type="checkbox" class="chk" ${l.pago?'checked':''} onchange="marcarPago('${l.id}',this.checked)">${l.tipo==='entrada'?'recebido':'pago'}</label></td>
-      <td class="act hide-m">${(()=>{ const d=c.linhas.filter(x=>x.data===l.data); if(d.length<2) return '<span class="setas"></span>'; const k=d.findIndex(x=>x.id===l.id);
-        return `<span class="setas"><button class="icon-btn" title="Subir" ${k===0?'disabled':''} onclick="moverCaixa('${l.id}',-1)">${I.cima}</button><button class="icon-btn" title="Descer" ${k===d.length-1?'disabled':''} onclick="moverCaixa('${l.id}',1)">${I.baixo}</button></span>`; })()}${l.auto?`<button class="icon-btn" title="Alterar no caixa" onclick="abrirAuto('${l.id}')">${I.editar}</button><button class="icon-btn" title="Tirar do caixa" onclick="tirarAuto('${l.id}')">${I.lixo}</button>`:`<button class="icon-btn" title="Editar" onclick="formCaixa('${l.id}')">${I.editar}</button><button class="icon-btn" title="Apagar" onclick="apagarCaixa('${l.id}')">${I.lixo}</button>`}</td></tr>`).join('')}
+      <td class="act hide-m">${l.auto?`<button class="icon-btn" title="Alterar no caixa" onclick="abrirAuto('${l.id}')">${I.editar}</button><button class="icon-btn" title="Tirar do caixa" onclick="tirarAuto('${l.id}')">${I.lixo}</button>`:`<button class="icon-btn" title="Editar" onclick="formCaixa('${l.id}')">${I.editar}</button><button class="icon-btn" title="Apagar" onclick="apagarCaixa('${l.id}')">${I.lixo}</button>`}</td></tr>`).join('')}
     </tbody></table></div><div class="ajuda mob">Toque na descrição para editar, marcar como pago ou apagar (inclusive os automáticos).</div>`
     :`<div class="vazio">Nenhum lançamento em ${mesNome(ym)}.<br><button class="btn" onclick="formCaixa()">Lançar uma conta a pagar ou a receber</button></div>`}
   </div>
