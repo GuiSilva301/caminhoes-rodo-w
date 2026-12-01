@@ -1242,7 +1242,7 @@ function abrirAuto(id){
     comissao:`<button type="button" class="btn sec" style="margin-right:auto" onclick="formLanc('${l.lancId}')">Editar comissão</button>`,
     vale:`<button type="button" class="btn sec" style="margin-right:auto" onclick="fecharModal();ir('motoristas',{lMot:'${l.motoristaId}'})">Abrir vales</button>`}[l.auto];
   abrirModal({titulo:esc(l.desc), ok:'Salvar no caixa',
-    desc:`Vem do ${origem} de ${nome}. No holerite: <b>${brl(orig)}</b>. Mudar o valor ou o dia aqui altera <b>só o fluxo de caixa</b>; o holerite continua igual.`,
+    desc:`Vem do ${origem} de ${nome}. No holerite: <b>${brl(orig)}</b>. Mudar o valor ou o dia aqui altera <b>só o fluxo de caixa</b>; o holerite continua igual.${pixLinha(mot(l.motoristaId))}`,
     corpo:`<div class="fg">
       <label class="field"><span>Valor pago (no caixa)</span><input class="inp num" name="valor" inputmode="decimal" value="${fmtInp(l.valor)}"></label>
       <label class="field"><span>Dia (neste mês)</span><input class="inp" type="date" name="data" value="${l.data}" min="${V.mes}-01" max="${V.mes}-31"></label>
@@ -1631,7 +1631,7 @@ R.cadastros = () => `
   <div class="grid2">
   <div class="panel"><div class="panel-h"><div><h2>Motoristas</h2><p class="sub">O salário fixo entra no fechamento de cada mês.</p></div><button class="btn sm" onclick="formMot()">${I.lancar}Novo</button></div>
     <div class="tw"><table><thead><tr><th>Nome</th><th class="n">Salário fixo</th><th></th></tr></thead><tbody>
-    ${[...cad.motoristas].sort((a,b)=>!!a.desligamento-!!b.desligamento).map(m=>`<tr${m.desligamento?' style="opacity:.7"':''}><td><span class="pessoa">${av(m)}<span>${esc(m.nome)}${m.ativo===false?' <span class="tag t-mut">inativo</span>':''}${m.desligamento?`<br><span class="tag t-mut">desligado em ${br(m.desligamento)}</span>`:''}</span></span></td><td class="n money">${num(m.fixo)?brl(m.fixo):'<span class="tag t-bad">não informado</span>'}${(m.beneficios||[]).length?`<div class="muted" style="font-size:12px;font-family:Manrope;white-space:normal">+ ${m.beneficios.map(b=>esc(b.desc)).join(', ')}</div>`:''}</td>
+    ${[...cad.motoristas].sort((a,b)=>!!a.desligamento-!!b.desligamento).map(m=>`<tr${m.desligamento?' style="opacity:.7"':''}><td><span class="pessoa">${av(m)}<span>${esc(m.nome)}${m.ativo===false?' <span class="tag t-mut">inativo</span>':''}${m.desligamento?`<br><span class="tag t-mut">desligado em ${br(m.desligamento)}</span>`:''}${pixLinha(m)}</span></span></td><td class="n money">${num(m.fixo)?brl(m.fixo):'<span class="tag t-bad">não informado</span>'}${(m.beneficios||[]).length?`<div class="muted" style="font-size:12px;font-family:Manrope;white-space:normal">+ ${m.beneficios.map(b=>esc(b.desc)).join(', ')}</div>`:''}</td>
       <td class="act">${clipBtn(m.anexos)}${m.desligamento?'':`<button class="btn sm ghost" onclick="formDesligar('${m.id}')">Desligar</button>`}<button class="icon-btn" title="Editar" onclick="formMot('${m.id}')">${I.editar}</button><button class="icon-btn" title="Apagar" onclick="apagarMot('${m.id}')">${I.lixo}</button></td></tr>`).join('')}
     </tbody></table></div></div>
   <div class="panel"><div class="panel-h"><div><h2>Caminhões</h2><p class="sub">A placa liga as viagens e os gastos de manutenção.</p></div><button class="btn sm" onclick="formCam()">${I.lancar}Novo</button></div>
@@ -1641,6 +1641,16 @@ R.cadastros = () => `
     </tbody></table></div></div>
   </div>`;
 let BEN=[];
+function pixLinha(m){
+  if(!m||(!m.pix&&!m.obs)) return '';
+  return `<div class="pixl" style="font-size:12.5px;margin-top:4px;color:var(--ink-2,#475569);white-space:normal">${m.pix?`<b>Pix:</b> ${esc(m.pix)} <button type="button" class="link" onclick="event.stopPropagation();copiarPix('${m.id}')">copiar</button>`:''}${m.obs?`<div class="muted">${esc(m.obs)}</div>`:''}</div>`;
+}
+function copiarPix(id){
+  const t=(cad.motoristas.find(x=>x.id===id)||{}).pix||''; if(!t) return;
+  const ok=()=>toast('Chave Pix copiada');
+  if(navigator.clipboard&&window.isSecureContext) navigator.clipboard.writeText(t).then(ok,()=>alt()); else alt();
+  function alt(){ const a=document.createElement('textarea'); a.value=t; document.body.appendChild(a); a.select(); try{document.execCommand('copy'); ok();}catch(e){ toast('Não deu para copiar: '+t,true);} a.remove(); }
+}
 function formMot(id){
   const m=id?cad.motoristas.find(x=>x.id===id):{nome:'',fixo:0,ativo:true};
   BEN=JSON.parse(JSON.stringify(m.beneficios||[]));
@@ -1648,7 +1658,9 @@ function formMot(id){
     corpo:`<div class="fg"><label class="field"><span>Nome</span><input class="inp" name="nome" value="${esc(m.nome)}" required></label>
     <label class="field"><span>Salário fixo mensal (R$)</span><input class="inp num" name="fixo" inputmode="decimal" value="${fmtInp(m.fixo)}"></label>
     <label class="field"><span>Admissão (opcional)</span><input class="inp" type="date" name="adm" value="${esc(m.admissao||'')}"></label>
-    <label class="field"><span>Desligamento</span><input class="inp" type="date" name="des" value="${esc(m.desligamento||'')}"></label></div>
+    <label class="field"><span>Desligamento</span><input class="inp" type="date" name="des" value="${esc(m.desligamento||'')}"></label>
+    <label class="field full"><span>Chave Pix para pagamento (opcional)</span><input class="inp" name="pix" value="${esc(m.pix||'')}" placeholder="CPF, celular, e-mail ou chave aleatória" autocomplete="off"></label>
+    <label class="field full"><span>Observação (opcional)</span><textarea class="inp" name="obs" rows="2" placeholder="Ex.: Pix no nome da esposa, Banco do Brasil">${esc(m.obs||'')}</textarea></label></div>
     <div class="ajuda">No mês da admissão ou do desligamento o salário fixo sai proporcional aos dias. Depois do desligamento o motorista some das listas e do fluxo de caixa; o histórico continua guardado. Para cancelar um desligamento, apague a data.</div>
     <div class="bloco-t" style="margin-top:20px">Benefícios e descontos de todo mês (se tiver)</div>
     <div class="ajuda" style="margin-top:0">Vale transporte, vale refeição, cesta básica… Entram sozinhos no fechamento a partir do mês escolhido. Deixe o “até” vazio se não tiver fim.</div>
@@ -1663,7 +1675,7 @@ function formMot(id){
       if(bens.some(b=>b.ate&&b.desde&&b.ate<b.desde)){ toast('O mês “até” não pode ser antes do “a partir de”.',true); return false; }
       if(f.adm.value&&f.des.value&&f.des.value<f.adm.value){ toast('O desligamento não pode ser antes da admissão.',true); return false; }
       let anexos; try{ anexos=await salvarAnexos('motorista'); }catch(e){ return false; }
-      const o={nome, anexos, fixo:num(f.fixo.value), ativo:f.ativo.checked, admissao:f.adm.value, desligamento:f.des.value, beneficios:bens.map(b=>({id:b.id,desc:b.desc.trim(),valor:num(b.valor),tipo:b.tipo,desde:b.desde||'',ate:b.ate||''}))};
+      const o={nome, anexos, pix:f.pix.value.trim(), obs:f.obs.value.trim(), fixo:num(f.fixo.value), ativo:f.ativo.checked, admissao:f.adm.value, desligamento:f.des.value, beneficios:bens.map(b=>({id:b.id,desc:b.desc.trim(),valor:num(b.valor),tipo:b.tipo,desde:b.desde||'',ate:b.ate||''}))};
       if(id) Object.assign(cad.motoristas.find(x=>x.id===id)||m,o); else cad.motoristas.push({id:uid(),...o});
       salvar(); toast('Motorista salvo'); }});
   desenharBen();
