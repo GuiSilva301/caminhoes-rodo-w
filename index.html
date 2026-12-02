@@ -564,7 +564,7 @@ function escutar(){
   const pronto=fonte=>{
     if(Object.keys(chegou).length===3){ redesenhar(); return; }
     chegou[fonte]=1;
-    if(Object.keys(chegou).length===3){ $('carregando').style.display='none'; render(); }
+    if(Object.keys(chegou).length===3){ $('carregando').style.display='none'; religarPorPlaca(); render(); }
   };
   const erro=err=>{ console.error(err); $('carregando').style.display='none';
     toast(err.code==='permission-denied'?'Esta conta não tem acesso aos dados.':'Erro ao carregar os dados.', true); };
@@ -2182,6 +2182,20 @@ function viagensOrfas(){
   viagens.filter(v=>v.motoristaId&&!ids.has(v.motoristaId)).forEach(v=>{ (g[v.motoristaId]=g[v.motoristaId]||[]).push(v); });
   return Object.entries(g).map(([id,a])=>{ const pl={}; a.forEach(v=>{ const p=fmtPlaca(v.placa)||'?'; pl[p]=(pl[p]||0)+1; });
     const ds=a.map(v=>v.data).sort(); return {id, n:a.length, placas:Object.entries(pl).sort((x,y)=>y[1]-x[1]), de:ds[0], ate:ds[ds.length-1]}; });
+}
+/* Depois de uma restauração: o arquivo pode trazer "ligarOrfasPorPlaca" ({placa: nome}). Cada grupo de viagens sem motorista
+   cuja placa principal está na lista passa para esse motorista (o motorista assume o código antigo, em todo o cadastro). */
+function religarPorPlaca(){
+  const mapa=cad&&cad.ligarOrfasPorPlaca; if(!mapa||SEM_DADOS) return;
+  const usados=new Set(); let feitos=0;
+  viagensOrfas().sort((a,b)=>b.n-a.n).forEach(o=>{
+    const [placa,n]=o.placas[0]; if(n<5) return;
+    const nome=mapa[placa]; if(!nome||usados.has(nome)) return;
+    const m=cad.motoristas.find(x=>x.nome===nome); if(!m||viagens.some(v=>v.motoristaId===m.id)) return;
+    usados.add(nome); cad=JSON.parse(JSON.stringify(cad).split(m.id).join(o.id)); feitos++;
+  });
+  delete cad.ligarOrfasPorPlaca; salvar();
+  if(feitos) toast(feitos+' motorista(s) religado(s) às viagens');
 }
 function formOrfas(){
   const os=viagensOrfas(); if(!os.length) return;
