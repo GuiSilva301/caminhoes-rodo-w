@@ -362,6 +362,7 @@ const FIREBASE_CONFIG = {
   appId: "1:336413200751:web:91df6be9f571953ab6989a"
 };
 const BACKUP_LOCAL = 'rodow_caminhoes_v1';
+let SEM_DADOS = false;
 const MOTORISTAS_INICIAIS = ['Renato','Elpídio','Serginho','Mário','Vitinho','Warley','Ualisson'];
 const CAMINHOES_INICIAIS = [
   ['HGF-0783','racao'],['HJP-2G57','racao'],['MTS-5J31','racao'],
@@ -522,8 +523,24 @@ function cadastroInicial(){
   };
 }
 function statusSync(t){ const el=$('sync'); if(el) el.textContent=t; }
-function guardarLocal(){ try{ localStorage.setItem(BACKUP_LOCAL, JSON.stringify({cad, viagens, gastos})); }catch(e){} }
+function guardarLocal(){
+  if(SEM_DADOS) return;
+  try{ localStorage.setItem(BACKUP_LOCAL, JSON.stringify({cad, viagens, gastos})); }catch(e){}
+  try{ const k='rodow_hist_'+hoje();
+    if(cad&&cad.motoristas&&cad.motoristas.length&&!localStorage.getItem(k)){
+      localStorage.setItem(k, JSON.stringify({cad, em:Date.now()}));
+      Object.keys(localStorage).filter(x=>x.startsWith('rodow_hist_')).sort().reverse().slice(10).forEach(x=>localStorage.removeItem(x));
+    } }catch(e){}
+}
+function copiaDiaria(doCache){
+  if(doCache) return;
+  try{ if(localStorage.getItem('rodow_bk_srv')===hoje()) return; }catch(e){}
+  const ref=db.collection('backups').doc(hoje());
+  ref.get().then(d=>{ if(d.exists) return; return ref.set({cad:JSON.parse(JSON.stringify(cad)), em:Date.now(), por:(auth.currentUser&&auth.currentUser.email)||''}); })
+    .then(()=>{ try{ localStorage.setItem('rodow_bk_srv', hoje()); }catch(e){} }).catch(e=>console.warn('cópia diária',e));
+}
 function salvar(){
+  if(SEM_DADOS){ statusSync('Não salvou'); toast('Os dados ainda não foram carregados do servidor, então nada foi salvo. Recarregue a página quando a internet estiver boa.', true); return; }
   guardarLocal(); pendente=true; statusSync('Salvando…');
   clearTimeout(salvando);
   salvando=setTimeout(async()=>{
@@ -551,11 +568,16 @@ function escutar(){
   };
   const erro=err=>{ console.error(err); $('carregando').style.display='none';
     toast(err.code==='permission-denied'?'Esta conta não tem acesso aos dados.':'Erro ao carregar os dados.', true); };
-  unsubs.push(cadRef.onSnapshot(snap=>{
+  unsubs.push(cadRef.onSnapshot({includeMetadataChanges:false}, snap=>{
     if(pendente || snap.metadata.hasPendingWrites){ if(!chegou.cad) pronto('cad'); return; }
-    if(!snap.exists){ cad=cadastroInicial(); salvar(); }
-    else cad=normalizar(snap.data());
-    guardarLocal(); pronto('cad');
+    if(!snap.exists){
+      /* Sem resposta do servidor (internet ruim) ou documento não encontrado: NUNCA grava nada por cima. */
+      SEM_DADOS=true; cad=normalizar(cad&&cad.motoristas&&cad.motoristas.length?cad:cadastroInicial());
+      toast(snap.metadata.fromCache?'Sem conexão com o servidor. Os dados não foram carregados; nada será salvo até a conexão voltar.':'Não encontrei os dados no servidor. Nada foi alterado. Use o link de resgate.', true);
+      pronto('cad'); return;
+    }
+    SEM_DADOS=false; cad=normalizar(snap.data());
+    guardarLocal(); copiaDiaria(snap.metadata.fromCache); pronto('cad');
   }, erro));
   const col=(nome,set)=>db.collection(nome).onSnapshot(snap=>{
     set(snap.docs.map(d=>({id:d.id,...d.data()}))); guardarLocal(); pronto(nome);
@@ -764,6 +786,7 @@ R.viagens = () => {
     <div><div class="l">Carga</div><div class="v money" style="font-size:22px">${cargaResumo(vs)}</div></div>
     <div><div class="l">Extras</div><div class="v money">${ext.length}</div><div class="s">${brl(soma(ext,v=>v.valorExtra))}</div></div>
   </div>
+  ${(()=>{ const os=viagensOrfas(); return os.length?`<div class="aviso" style="background:#fdecef;border:1px solid #f3c2cb;border-radius:12px;padding:14px 16px;margin-bottom:14px"><b>${soma(os,o=>o.n)} viagens estão sem motorista no cadastro.</b> <button class="btn sm" style="margin-left:8px" onclick="formOrfas()">Ligar aos motoristas</button></div>`:''; })()}
   ${painelPorCaminhao(vs)}
   ${painelComparativo(vs)}
   <div class="panel">${mesesCal.length>3?`<div class="vazio" style="padding:18px">O período tem ${mesesCal.length} meses: o calendário fica escondido. As viagens estão na lista abaixo.</div>`:mesesCal.map(m=>(mesesCal.length>1?`<h2 style="margin:${m===mesesCal[0]?'0':'22px'} 0 10px">${mesNomeCap(m)}</h2>`:'')+calMes(m,vs)).join('')}
@@ -2115,6 +2138,65 @@ async function esqueciSenha(){
   try{ await auth.sendPasswordResetEmail(e); msgLogin('Se esse e-mail tiver acesso, enviamos um link para '+e+'. Veja também a caixa de spam.','ok'); }
   catch(err){ msgLogin('Não foi possível enviar o e-mail para esse endereço.','err'); }
 }
+/* ============================ RESGATE ============================ */
+function resumoCad(c){ c=normalizar(JSON.parse(JSON.stringify(c||{})));
+  return {mot:c.motoristas.length, fixos:c.motoristas.filter(m=>num(m.fixo)>0).length, lancs:c.lancs.length, caixa:c.caixa.lancs.length,
+    saldos:Object.keys(c.caixa.saldos||{}).length, nomes:c.motoristas.map(m=>m.nome+(num(m.fixo)?' ('+brl(m.fixo)+')':'')).join(', ')}; }
+async function telaResgate(u){
+  const fontes=[];
+  try{ const r=localStorage.getItem(BACKUP_LOCAL); if(r){ const o=JSON.parse(r); if(o&&o.cad) fontes.push({nome:'Cópia guardada neste aparelho', cad:o.cad}); } }catch(e){}
+  try{ Object.keys(localStorage).filter(k=>k.startsWith('rodow_hist_')).sort().reverse().forEach(k=>{ const o=JSON.parse(localStorage.getItem(k)); fontes.push({nome:'Cópia deste aparelho de '+br(k.slice(11)), cad:o.cad}); }); }catch(e){}
+  try{ const qs=await db.collection('backups').get(); qs.docs.sort((a,b)=>b.id.localeCompare(a.id)).forEach(d=>fontes.push({nome:'Cópia diária no servidor de '+br(d.id), cad:d.data().cad})); }catch(e){ console.warn(e); }
+  let atual=null; try{ const d=await cadRef.get({source:'server'}); atual=d.exists?d.data():null; }catch(e){}
+  window.RESGATE=fontes;
+  const lin=(f,i)=>{ const r=resumoCad(f.cad); return `<div class="panel" style="margin:10px 0"><b>${esc(f.nome)}</b>
+    <div class="muted" style="font-size:13px;margin:4px 0 8px">${r.mot} motoristas (${r.fixos} com salário) · ${r.lancs} lançamentos de vales/extras/comissões · ${r.caixa} lançamentos no fluxo de caixa · ${r.saldos} saldos de mês<br>${esc(r.nomes)}</div>
+    ${i===null?'':`<div class="tools"><button class="btn sm sec" onclick="baixarCopia(${i})">Baixar arquivo</button><button class="btn sm" onclick="restaurarCopia(${i})">Restaurar esta cópia</button></div>`}</div>`; };
+  document.body.innerHTML=`<div style="max-width:760px;margin:0 auto;padding:28px 18px;font-family:inherit">
+    <h1 style="margin:0 0 6px">Resgate dos dados</h1>
+    <p class="muted" style="margin:0 0 16px">Nesta tela o sistema <b>não</b> sincroniza nada. Ela só mostra as cópias que existem e deixa você escolher uma para voltar. Conta: ${esc(u.email)}</p>
+    <h2 style="font-size:16px">Como está agora no servidor</h2>${atual?lin({nome:'Dados atuais', cad:atual},null):'<p>Sem dados no servidor.</p>'}
+    <h2 style="font-size:16px;margin-top:22px">Cópias encontradas</h2>
+    ${fontes.length?fontes.map((f,i)=>lin(f,i)).join(''):'<p class="ajuda">Nenhuma cópia encontrada neste aparelho. Abra este mesmo link nos outros aparelhos (celular, outro computador ou navegador) onde você já usou o sistema.</p>'}
+    <div class="panel" style="margin-top:18px"><b>Restaurar de um arquivo</b><div class="muted" style="font-size:13px;margin:4px 0 8px">Se você baixou uma cópia em outro aparelho, escolha o arquivo aqui.</div><input type="file" accept=".json,application/json" onchange="arquivoResgate(this.files[0])"></div>
+    <p style="margin-top:22px"><a href="./">Voltar para o sistema</a></p></div>
+    <div id="toast"></div>`;
+}
+function baixarCopia(i){ const f=RESGATE[i]; baixarBlob(new Blob([JSON.stringify({cad:f.cad, nome:f.nome, em:Date.now()},null,1)],{type:'application/json'}), 'rodow_copia_'+hoje()+'_'+i+'.json'); }
+async function restaurarCopia(i){
+  const f=RESGATE[i], r=resumoCad(f.cad);
+  if(!confirm(`Restaurar "${f.nome}"?\n\n${r.mot} motoristas, ${r.lancs} lançamentos, ${r.caixa} no fluxo de caixa.\n\nO cadastro atual do servidor será substituído por esta cópia (antes disso eu guardo uma cópia dele). As viagens e a manutenção não mudam.`)) return;
+  try{
+    const d=await cadRef.get({source:'server'});
+    if(d.exists) await db.collection('backups').doc('antes_resgate_'+Date.now()).set({cad:d.data(), em:Date.now()});
+    await cadRef.set(JSON.parse(JSON.stringify(normalizar(f.cad))));
+    try{ localStorage.removeItem('rodow_bk_srv'); }catch(e){}
+    alert('Pronto! A cópia foi restaurada. O sistema vai abrir agora.'); location.href='./';
+  }catch(e){ console.error(e); alert('Não foi possível restaurar: '+(e.message||e)); }
+}
+function arquivoResgate(arq){ if(!arq) return; const fr=new FileReader(); fr.onload=()=>{ try{ const o=JSON.parse(fr.result); if(!o.cad) throw 0; RESGATE.push({nome:'Arquivo '+arq.name, cad:o.cad}); restaurarCopia(RESGATE.length-1); }catch(e){ alert('Esse arquivo não é uma cópia do sistema.'); } }; fr.readAsText(arq); }
+
+/* Viagens cujo motorista não existe mais no cadastro (ex.: depois de um cadastro recriado) */
+function viagensOrfas(){
+  const ids=new Set(cad.motoristas.map(m=>m.id)), g={};
+  viagens.filter(v=>v.motoristaId&&!ids.has(v.motoristaId)).forEach(v=>{ (g[v.motoristaId]=g[v.motoristaId]||[]).push(v); });
+  return Object.entries(g).map(([id,a])=>{ const pl={}; a.forEach(v=>{ const p=fmtPlaca(v.placa)||'?'; pl[p]=(pl[p]||0)+1; });
+    const ds=a.map(v=>v.data).sort(); return {id, n:a.length, placas:Object.entries(pl).sort((x,y)=>y[1]-x[1]), de:ds[0], ate:ds[ds.length-1]}; });
+}
+function formOrfas(){
+  const os=viagensOrfas(); if(!os.length) return;
+  abrirModal({titulo:'Viagens sem motorista', larg:'640px',
+    corpo:`<p class="ajuda" style="margin-top:0">Estas viagens estão ligadas a um motorista que não existe mais no cadastro. Escolha de quem é cada grupo. O motorista escolhido passa a usar o código antigo, então as viagens voltam para ele sem mexer em nenhuma viagem.</p>
+      ${os.map((o,i)=>`<div class="panel" style="margin:8px 0;padding:12px 14px"><b>${o.n} viagens</b> · ${br(o.de)} a ${br(o.ate)}<div class="muted" style="font-size:13px;margin:4px 0 8px">${o.placas.map(([p,n])=>esc(p)+': '+n).join(' · ')}</div>
+        <select class="inp" name="o${i}" data-id="${esc(o.id)}"><option value="">Escolha o motorista…</option>${cad.motoristas.filter(m=>!viagens.some(v=>v.motoristaId===m.id)&&!cad.lancs.some(l=>l.motoristaId===m.id)).map(m=>`<option value="${m.id}">${esc(m.nome)}</option>`).join('')}</select></div>`).join('')}
+      <p class="ajuda">Só aparecem na lista os motoristas que ainda não têm nenhuma viagem nem lançamento.</p>`,
+    ok:'Ligar', aoConfirmar:f=>{
+      const sel=[...f.querySelectorAll('select')].filter(x=>x.value);
+      if(!sel.length){ toast('Escolha pelo menos um motorista.',true); return false; }
+      const usados=sel.map(x=>x.value); if(new Set(usados).size<usados.length){ toast('O mesmo motorista foi escolhido para dois grupos.',true); return false; }
+      sel.forEach(x=>{ const m=cad.motoristas.find(mm=>mm.id===x.value); if(m) m.id=x.dataset.id; });
+      salvar(); toast('Viagens ligadas aos motoristas'); return true; }});
+}
 function sair(){ fecharMais(); unsubs.forEach(u=>u()); unsubs=[]; auth.signOut().then(()=>location.reload()); }
 
 (function iniciar(){
@@ -2123,6 +2205,7 @@ function sair(){ fecharMais(); unsubs.forEach(u=>u()); unsubs=[]; auth.signOut()
   auth=firebase.auth(); db=firebase.firestore(); cadRef=db.collection('dados').doc('cadastros');
   const h=(location.hash||'').slice(1); if(PAGS.some(p=>p.id===h)) pag=h;
   auth.onAuthStateChanged(u=>{
+    if(u && /[?&]resgate/.test(location.search)){ $('login').style.display='none'; telaResgate(u); return; }
     if(u){ $('login').style.display='none'; $('app').style.display='block'; $('contaEmail').textContent=u.email; escutar(); }
     else { $('app').style.display='none'; $('login').style.display='grid'; }
   });
