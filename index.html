@@ -212,6 +212,13 @@ body.arrastando-cx{user-select:none;cursor:grabbing}
 .cmp-b{height:14px;background:var(--paper);border-radius:4px;overflow:hidden}
 .cmp-b i{display:block;height:100%;border-radius:4px}
 .cmp-v{font-variant-numeric:tabular-nums;font-weight:600;min-width:44px;text-align:right}
+.bolinha{margin-left:auto;background:#c0392b;color:#fff;border-radius:999px;font-size:11px;font-weight:700;min-width:20px;height:20px;display:inline-flex;align-items:center;justify-content:center;padding:0 6px}
+.venc .venc-g{margin-top:10px}
+.venc-t{font-weight:700;font-size:13px;margin-bottom:4px;display:flex;gap:8px;align-items:baseline}
+.venc-t span{font-weight:500;color:var(--ink3)}
+.venc-t.atr{color:#b3261e}.venc-t.hj{color:#9a5b00}
+.venc-l{display:grid;grid-template-columns:52px 1fr auto auto;gap:10px;align-items:center;padding:7px 0;border-top:1px solid var(--line);font-size:14px}
+.venc-l .d{color:var(--ink3);font-variant-numeric:tabular-nums}.venc-l .x{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dtab{width:100%;border-collapse:collapse;font-size:13px;margin-top:10px}
 .dtab th,.dtab td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left}
 .dtab th{font-size:11.5px;color:var(--ink3);font-weight:700;text-transform:uppercase;letter-spacing:.03em}
@@ -539,7 +546,9 @@ function copiaDiaria(doCache){
   ref.get().then(d=>{ if(d.exists) return; return ref.set({cad:JSON.parse(JSON.stringify(cad)), em:Date.now(), por:(auth.currentUser&&auth.currentUser.email)||''}); })
     .then(()=>{ try{ localStorage.setItem('rodow_bk_srv', hoje()); }catch(e){} }).catch(e=>console.warn('cópia diária',e));
 }
+let AG_T=null;
 function salvar(){
+  clearTimeout(AG_T); AG_T=setTimeout(gravarAgenda,3000);
   if(SEM_DADOS){ statusSync('Não salvou'); toast('Os dados ainda não foram carregados do servidor, então nada foi salvo. Recarregue a página quando a internet estiver boa.', true); return; }
   guardarLocal(); pendente=true; statusSync('Salvando…');
   clearTimeout(salvando);
@@ -564,7 +573,7 @@ function escutar(){
   const pronto=fonte=>{
     if(Object.keys(chegou).length===3){ redesenhar(); return; }
     chegou[fonte]=1;
-    if(Object.keys(chegou).length===3){ $('carregando').style.display='none'; religarPorPlaca(); render(); }
+    if(Object.keys(chegou).length===3){ $('carregando').style.display='none'; religarPorPlaca(); render(); setTimeout(gravarAgenda,1500); }
   };
   const erro=err=>{ console.error(err); $('carregando').style.display='none';
     toast(err.code==='permission-denied'?'Esta conta não tem acesso aos dados.':'Erro ao carregar os dados.', true); };
@@ -607,7 +616,8 @@ const V = { mes: mesAtual(), fMot:'', fPlaca:'', lMot:'', gPlaca:'', abertos:{} 
 function ir(p, opts){ pag=p; if(opts) Object.assign(V,opts); fecharMais(); history.replaceState(null,'','#'+p); window.scrollTo(0,0); render(); }
 function render(){
   if(window.ARRASTANDO){ window.RENDER_PENDENTE=true; return; }
-  $('nav').innerHTML = PAGS.map(p=>p.g?`<div class="grp">${p.g}</div>`:`<button class="${pag===p.id?'on':''}" onclick="ir('${p.id}')">${I[p.i]}${p.nome}</button>`).join('');
+  const nVenc=(()=>{ try{ return contasAVencer(3).length; }catch(e){ return 0; } })();
+  $('nav').innerHTML = PAGS.map(p=>p.g?`<div class="grp">${p.g}</div>`:`<button class="${pag===p.id?'on':''}" onclick="ir('${p.id}')">${I[p.i]}${p.nome}${p.id==='caixa'&&nVenc?`<span class="bolinha" title="${nVenc} conta(s) vencendo ou vencidas">${nVenc}</span>`:''}</button>`).join('');
   const tab=[['inicio','Início','inicio'],['viagens','Viagens','viagens'],['lancar','Lançar','lancar'],['fechamento','Mês','fechamento'],['mais','Mais','mais']];
   $('tabbar').innerHTML = tab.map(([id,n,ic])=>{
     if(id==='lancar') return `<button class="lancar" onclick="abrirLancar()"><span class="bolha">${I.lancar}</span><span class="t">${n}</span></button>`;
@@ -654,6 +664,7 @@ R.inicio = () => {
   const porCam=cad.caminhoes.map(c=>{ const a=vs.filter(v=>normPlaca(v.placa)===normPlaca(c.placa)), g=gs.filter(x=>normPlaca(x.placa)===normPlaca(c.placa)); return {c, n:a.length, km:soma(a,v=>v.km), carga:soma(a,v=>v.carga), gasto:soma(g,x=>x.valor)}; }).filter(x=>x.c.ativo!==false||x.n||x.gasto);
   return `
   <div class="head"><div><h1>Início</h1><p>Resumo do mês: viagens, quilômetros e gastos de manutenção.</p></div><div class="tools">${seletorMes()}</div></div>
+  ${painelVencimentos()}
   ${semFixo.length?`<div class="aviso"><div><b>Salário fixo ainda não cadastrado</b>${semFixo.map(m=>esc(m.nome)).join(', ')}. O fechamento só fica completo depois de preencher em <button class="link" onclick="ir('cadastros')">Motoristas e caminhões</button>.</div></div>`:''}
   <div class="faixa">
     <div><div class="l">Viagens no mês</div><div class="v money">${inteiro(vs.length)}</div><div class="s">${new Set(vs.map(v=>v.motoristaId)).size} motorista(s)</div></div>
@@ -1331,6 +1342,7 @@ R.caixa = () => {
   <div class="head"><div><h1>Fluxo de caixa</h1><p>Quanto tinha no começo do mês, o que vai entrar e o que vai sair em cada dia. O saldo mostra quanto sobra depois de cada lançamento.</p></div>
     <div class="tools">${seletorMes()}<button class="btn" onclick="formCaixa()">${I.lancar}Novo lançamento</button></div></div>
   ${!c.temInicio?`<div class="aviso info"><div><b>Informe o saldo do começo do mês</b>Quanto tinha na conta no dia 1º de ${mesNome(ym)}. <button class="link" onclick="formSaldo()">Informar saldo inicial</button>${podePuxar?` · <button class="link" onclick="usarSaldoAnterior()">Usar o saldo final de ${MESES[+ant.slice(5)-1]} (${brl(cAnt.fim)})</button>`:''}</div></div>`:''}
+  ${painelVencimentos()}
   ${falta?`<div class="aviso" style="background:var(--winebg);color:#6d1d27"><div><b>Vai faltar dinheiro em ${br(c.menor.data)}</b>O saldo chega a ${brl(c.menor.saldo)}. É preciso ter mais ${brl(-c.menor.saldo)} na conta até esse dia.</div></div>`:''}
   <div class="saldos2">
     <div class="sd ${c.atual<0?'neg':''}"><div class="l">${ym===mesAtual()?'Tenho agora':ym<mesAtual()?'Fiquei com (pelo que foi pago)':'Com o que já está pago'}</div><div class="v money">${brl(c.atual)}</div>
@@ -1524,6 +1536,36 @@ function somaRateio(){
   if(DESC.length){ el.innerHTML=`Bruto (soma da divisão): <b>${brl(r2(soma(RATEIO,r=>num(r.valor))))}</b>`; return; }
   const tot=r2(soma(RATEIO,r=>num(r.valor))), v=num(f.valor.value), dif=r2(v-tot);
   el.innerHTML=`Dividido: <b>${brl(tot)}</b> de ${brl(v)}${Math.abs(dif)>0.009?` · <span class="${dif>0?'':'neg'}" style="font-weight:700">${dif>0?'faltam':'sobram'} ${brl(Math.abs(dif))}</span>`:' · <span class="pos" style="font-weight:700">certo</span>'}`;
+}
+/* ---------- Lembretes de vencimento (contas a pagar do fluxo de caixa) ---------- */
+const somaDias=(iso,n)=>{ const d=new Date(iso+'T12:00:00'); d.setDate(d.getDate()+n); return d.toISOString().slice(0,10); };
+function contasAVencer(dias){
+  const hj=hoje(), ate=somaDias(hj,dias), ma=mesAtual(), out=[], vistos=new Set();
+  [somaMes(ma,-2), somaMes(ma,-1), ma, somaMes(ma,1)].forEach(ym=>{
+    caixaMes(ym).linhas.forEach(l=>{
+      if(l.tipo==='entrada'||l.pago||l.data>ate||vistos.has(l.id)) return;
+      if(l.data<hj && (l.auto ? !noMes(l.data,ma) : false)) return;   // automáticos (salários) de meses anteriores não viram lembrete
+      vistos.add(l.id); out.push(l);
+    }); });
+  return out.sort((a,b)=>a.data.localeCompare(b.data));
+}
+function painelVencimentos(){
+  const ls=contasAVencer(7); if(!ls.length) return '';
+  const hj=hoje(), am=somaDias(hj,1);
+  const grupo=(tit,cls,a)=>a.length?`<div class="venc-g"><div class="venc-t ${cls}">${tit} <span>${a.length} · ${brl(soma(a,l=>l.valor))}</span></div>
+    ${a.map(l=>`<div class="venc-l"><span class="d">${brCurto(l.data)}</span><span class="x">${esc(l.desc)}</span><span class="v money">${brl(l.valor)}</span><button class="btn sm sec" onclick="marcarPago('${esc(l.id)}',true);toast('Marcado como pago')">${I.ok||''}Pago</button></div>`).join('')}</div>`:'';
+  return `<div class="panel venc"><div class="panel-h"><div><h2>Contas a pagar</h2><p class="sub">Do fluxo de caixa: o que está vencido e o que vence nos próximos 7 dias.</p></div><button class="btn sm ghost" onclick="V.mes=mesAtual();ir('caixa')">Ver fluxo de caixa</button></div>
+    ${grupo('Vencidas','atr',ls.filter(l=>l.data<hj))}${grupo('Vencem hoje','hj',ls.filter(l=>l.data===hj))}${grupo('Vencem amanhã','am',ls.filter(l=>l.data===am))}${grupo('Próximos dias','px',ls.filter(l=>l.data>am))}</div>`;
+}
+/* Agenda para o lembrete por e-mail (Google Apps Script lê dados/agenda todo dia de manhã) */
+let AGENDA_ULT='';
+function gravarAgenda(){
+  if(SEM_DADOS||typeof db==='undefined') return;
+  try{
+    const itens=contasAVencer(45).map(l=>({data:l.data, desc:l.desc, valor:r2(l.valor)}));
+    const txt=JSON.stringify(itens); if(txt===AGENDA_ULT) return; AGENDA_ULT=txt;
+    db.collection('dados').doc('agenda').set({itens, em:Date.now()}).catch(e=>console.warn('agenda',e));
+  }catch(e){ console.warn('agenda',e); }
 }
 function marcarPago(id,on){
   if(/^(sal|ext|com|vale):/.test(id)){ cad.caixa.pagosAuto=cad.caixa.pagosAuto||{}; cad.caixa.pagosAuto[id]=on; salvar(); render(); return; }
