@@ -219,6 +219,14 @@ body.arrastando-cx{user-select:none;cursor:grabbing}
 .venc-t.atr{color:#b3261e}.venc-t.hj{color:#9a5b00}
 .venc-l{display:grid;grid-template-columns:52px 1fr auto auto;gap:10px;align-items:center;padding:7px 0;border-top:1px solid var(--line);font-size:14px}
 .venc-l .d{color:var(--ink3);font-variant-numeric:tabular-nums}.venc-l .x{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dsp-g{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:6px}
+@media(max-width:900px){.dsp-g{grid-template-columns:1fr}}
+.dsp-c{position:relative;height:290px}
+.dsp-mot h2{display:flex;align-items:center;gap:8px}
+.dot{display:inline-block;width:12px;height:12px;border-radius:50%}
+.obs-i{color:#2b5f8a;cursor:help}
+.obs-n{font-size:13px;margin-top:8px;padding:8px 10px;background:#eef4fa;border-radius:8px}
+.filtros{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
 .dtab{width:100%;border-collapse:collapse;font-size:13px;margin-top:10px}
 .dtab th,.dtab td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left}
 .dtab th{font-size:11.5px;color:var(--ink3);font-weight:700;text-transform:uppercase;letter-spacing:.03em}
@@ -351,6 +359,7 @@ body.arrastando-cx{user-select:none;cursor:grabbing}
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script>
 /* =====================================================================
    Rodo W — Caminhões e motoristas
@@ -439,6 +448,7 @@ const unidade = placa => (cam(placa)||{}).tipo==='leite' ? 'L' : 'kg';
 const tipoNome = t => t==='leite' ? 'Leite' : 'Ração';
 function toast(msg, erro){ const t=$('toast'); t.textContent=msg; t.className='on'+(erro?' err':''); clearTimeout(toast.h); toast.h=setTimeout(()=>t.className='',3000); }
 const I = {
+  desempenho:'<svg class="i" viewBox="0 0 24 24"><path d="M4 19h16"/><path d="M5 15l4-5 4 3 6-7"/><circle cx="9" cy="10" r="1"/><circle cx="13" cy="13" r="1"/></svg>',
   alca:'<svg class="i" viewBox="0 0 24 24"><path d="M5 9h14M5 15h14"/></svg>',
   inicio:'<svg class="i" viewBox="0 0 24 24"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg>',
   lancar:'<svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
@@ -605,12 +615,13 @@ const PAGS = [
   {id:'fechamento', nome:'Fechamento do mês', i:'fechamento'},
   {id:'caixa', nome:'Fluxo de caixa', i:'caixa'},
   {id:'relatorios', nome:'Relatórios', i:'relatorio'},
+  {id:'desempenho', nome:'Desempenho', i:'desempenho'},
   {id:'manutencao', nome:'Manutenção', i:'manutencao'},
   {g:'Cadastros'},
   {id:'cadastros', nome:'Motoristas e caminhões', i:'caminhoes'},
   {id:'conta', nome:'Minha conta', i:'conta'}
 ];
-const MAIS_IDS=['caixa','relatorios','motoristas','manutencao','cadastros','conta'];
+const MAIS_IDS=['caixa','relatorios','desempenho','motoristas','manutencao','cadastros','conta'];
 let pag='inicio';
 const V = { mes: mesAtual(), fMot:'', fPlaca:'', lMot:'', gPlaca:'', abertos:{} };
 function ir(p, opts){ pag=p; if(opts) Object.assign(V,opts); fecharMais(); history.replaceState(null,'','#'+p); window.scrollTo(0,0); render(); }
@@ -626,6 +637,7 @@ function render(){
   }).join('');
   $('main').innerHTML = (R[pag]||R.inicio)();
   document.querySelectorAll('[data-meio]').forEach(x=>x.indeterminate=true);
+  if(pag==='desempenho') setTimeout(desenharDesempenho,0); else if(Object.keys(GRAF).length) desenharDesempenho();
 }
 function sheet(itens){ $('maisSheet').innerHTML=itens.map(([fn,ic,n])=>`<button onclick="fecharMais();${fn}">${I[ic]}${n}</button>`).join(''); $('mais').classList.add('on'); }
 function abrirMais(){ sheet([...MAIS_IDS.map(id=>{const p=PAGS.find(x=>x.id===id);return [`ir('${id}')`,p.i,p.nome];}),['sair()','x','Sair']]); }
@@ -830,6 +842,159 @@ function painelComparativo(vs){
     <div class="cmp-g">${graf('Viagens','n',x=>inteiro(x))}${graf('Km rodados','km',x=>inteiro(x))}${graf('Média de km por viagem','media',x=>dec(Math.round(x*10)/10))}</div>
     ${semKm.length?`<div class="ajuda" style="margin-top:10px">Viagens sem km anotado (${semKm.map(d=>esc(d.nome.split(' ')[0])+': '+d.semKm).join(', ')}) contam no número de viagens, mas ficam fora do km e da média.</div>`:''}
   </div>`;
+}
+/* ======================= DESEMPENHO DOS MOTORISTAS ======================= */
+const MES_CURTO=['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
+const mesCurto = ym => MES_CURTO[+ym.slice(5,7)-1];
+const mesCurtoAno = ym => mesCurto(ym)+'/'+ym.slice(2,4);
+let GRAF={};
+function mesesComViagem(){ return [...new Set(viagens.map(v=>v.data.slice(0,7)))].filter(m=>m<=mesAtual()).sort(); }
+function desempMeses(){
+  const ms=mesesComViagem(); if(!ms.length) return [mesAtual()];
+  if(!V.dIni||!V.dFim){ const ult=ms.slice(-4); V.dIni=ult[0]; V.dFim=ult[ult.length-1]; }
+  if(V.dIni>V.dFim){ const t=V.dIni; V.dIni=V.dFim; V.dFim=t; }
+  return mesesEntre(V.dIni, V.dFim);
+}
+function tipoDaPlaca(p){ const c=cad.caminhoes.find(x=>normPlaca(x.placa)===normPlaca(p)); return c?c.tipo:''; }
+function motsDoGrupo(meses, grupo){
+  const vs=viagens.filter(v=>meses.includes(v.data.slice(0,7)) && (grupo==='todos'||tipoDaPlaca(v.placa)===grupo));
+  return cad.motoristas.filter(m=>vs.some(v=>v.motoristaId===m.id)).sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR'));
+}
+function statsMot(id, ym){
+  const vs=viagens.filter(v=>v.motoristaId===id && v.data.slice(0,7)===ym), n=vs.length, km=soma(vs,v=>num(v.km)), dias=new Set(vs.map(v=>v.data)).size;
+  const carga=e=>{ const a=vs.filter(v=>num(v.carga)>0 && eixoDe(v.placa)===e); return a.length?soma(a,v=>num(v.carga))/a.length/1000:null; };
+  return {n, km, dias, kmv:n?km/n:0, vpd:dias?n/dias:0, toco:carga('toco'), truck:carga('truck'), outros:carga('')};
+}
+const obsKey=(id,ym)=>id+'|'+ym;
+const obsDe=(id,ym)=>(cad.obsDesemp||{})[obsKey(id,ym)]||'';
+function semearObs(){
+  if(cad.obsSeed1||SEM_DADOS) return;
+  const w=cad.motoristas.find(m=>m.nome.trim().toLowerCase()==='warley'); if(!w) return;
+  cad.obsDesemp=cad.obsDesemp||{};
+  if(!cad.obsDesemp[obsKey(w.id,'2026-08')]) cad.obsDesemp[obsKey(w.id,'2026-08')]='Truck HGF-0783 estava na oficina; por isso poucas viagens.';
+  cad.obsSeed1=true; salvar();
+}
+const GRUPOS={racao:'Caminhões da ração', leite:'Caminhões do leite', todos:'Todos os caminhões'};
+const unidGrupo=g=>g==='leite'?'mil L':'t';
+function desempDados(){
+  const meses=desempMeses(), grupo=V.dGrupo||'racao', mots=motsDoGrupo(meses, grupo);
+  return {meses, grupo, mots, st:Object.fromEntries(mots.map(m=>[m.id, meses.map(ym=>statsMot(m.id,ym))]))};
+}
+const periodoDesemp = meses => meses.length>1 ? `${mesCurto(meses[0])}${meses[0].slice(0,4)!==meses[meses.length-1].slice(0,4)?'/'+meses[0].slice(0,4):''}–${mesCurto(meses[meses.length-1])} ${meses[meses.length-1].slice(0,4)}` : mesNomeCap(meses[0]);
+R.desempenho = () => {
+  setTimeout(semearObs, 0);
+  const d=desempDados(), ms=mesesComViagem(), un=unidGrupo(d.grupo);
+  const optMes=sel=>(ms.length?ms:[mesAtual()]).map(m=>`<option value="${m}" ${m===sel?'selected':''}>${mesNomeCap(m)}</option>`).join('');
+  const f1=x=>x==null?'—':dec(Math.round(x*10)/10), f2=x=>x==null?'—':dec(Math.round(x*100)/100);
+  const tabela=m=>{ const st=d.st[m.id], linha=(rot,fn)=>`<tr><td>${rot}</td>${st.map(fn).map(x=>`<td class="n">${x}</td>`).join('')}</tr>`;
+    const ult=st[st.length-1], ant=st[st.length-2], varKm=ant&&ant.km?((ult.km-ant.km)/ant.km*100):null;
+    return `<div class="panel dsp-mot"><div class="panel-h"><div><h2><span class="dot" style="background:${corDe(m.id)}"></span>${esc(m.nome)}</h2>${varKm!=null?`<p class="sub">Km de ${mesCurto(d.meses[d.meses.length-1])} contra ${mesCurto(d.meses[d.meses.length-2])}: <b style="color:${varKm>=0?'#1f7a5c':'#b3261e'}">${varKm>=0?'▲':'▼'} ${dec(Math.abs(Math.round(varKm*10)/10))}%</b></p>`:''}</div></div>
+      <div class="tw"><table><thead><tr><th></th>${d.meses.map(ym=>`<th class="n">${mesCurtoAno(ym)}${obsDe(m.id,ym)?' <span class="obs-i" title="'+esc(obsDe(m.id,ym))+'">ⓘ</span>':''}</th>`).join('')}</tr></thead><tbody>
+      ${linha('Viagens',x=>inteiro(x.n))}${linha('Km rodados',x=>inteiro(x.km))}${linha('Dias trabalhados',x=>inteiro(x.dias))}${linha('Km por viagem',x=>x.n?inteiro(Math.round(x.kmv)):'—')}${linha('Viagens por dia',x=>x.dias?(Math.round(x.vpd*100)/100).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}):'—')}
+      ${st.some(x=>x.toco!=null)?linha('Carga/viagem toco ('+un+')',x=>f1(x.toco)):''}${st.some(x=>x.truck!=null)?linha('Carga/viagem truck ('+un+')',x=>f1(x.truck)):''}${st.some(x=>x.outros!=null)?linha('Carga/viagem sem toco/truck ('+un+')',x=>f1(x.outros)):''}</tbody></table></div>
+      ${d.meses.filter(ym=>obsDe(m.id,ym)).map(ym=>`<div class="obs-n"><b>ⓘ ${mesNomeCap(ym)}:</b> ${esc(obsDe(m.id,ym))} <button class="link" onclick="formObsDesemp('${m.id}','${ym}')">editar</button></div>`).join('')}
+    </div>`; };
+  return `
+  <div class="head"><div><h1>Desempenho dos motoristas</h1><p>${esc(periodoDesemp(d.meses))} · ${d.mots.length} motorista${d.mots.length===1?'':'s'} · ${GRUPOS[d.grupo]}</p></div>
+    <div class="tools"><button class="btn sec" onclick="formObsDesemp()">${I.lancar}Observação</button><button class="btn" onclick="pdfDesempenho()" ${d.mots.length?'':'disabled'}>${I.pdf}PDF para reunião</button></div></div>
+  <div class="filtros">
+    <label class="periodo"><span>De</span><select class="inp" onchange="V.dIni=this.value;render()">${optMes(V.dIni)}</select></label>
+    <label class="periodo"><span>até</span><select class="inp" onchange="V.dFim=this.value;render()">${optMes(V.dFim)}</select></label>
+    <select class="inp" style="width:auto" onchange="V.dGrupo=this.value;render()">${Object.entries(GRUPOS).map(([k,n])=>`<option value="${k}" ${k===d.grupo?'selected':''}>${n}</option>`).join('')}</select>
+  </div>
+  ${!d.mots.length?`<div class="panel"><div class="vazio">Nenhuma viagem de ${GRUPOS[d.grupo].toLowerCase()} nesse período.</div></div>`:`
+  <div class="dsp-g">
+    <div class="panel"><h2 style="margin:0 0 10px">Km rodados por mês</h2><div class="dsp-c"><canvas id="gKm"></canvas></div></div>
+    <div class="panel"><h2 style="margin:0 0 10px">Viagens por mês</h2><div class="dsp-c"><canvas id="gViag"></canvas></div></div>
+  </div>
+  ${window.Chart?'':'<div class="ajuda">Os gráficos não carregaram (sem internet?). As tabelas abaixo continuam certas.</div>'}
+  <div class="ajuda" style="margin:2px 0 12px">Cada motorista conta todas as viagens dele no mês, em qualquer placa. A carga média ignora viagens sem carga lançada. ⓘ = mês com observação.</div>
+  ${d.mots.map(tabela).join('')}`}`;
+};
+const plugObs={id:'obsDesemp', afterDatasetsDraw(ch){ const ctx=ch.ctx; ch.data.datasets.forEach((ds,i)=>{ if(!ds._obs) return; const meta=ch.getDatasetMeta(i); if(meta.hidden) return;
+  meta.data.forEach((pt,j)=>{ if(!ds._obs[j]) return; const x=pt.x, y=(pt.y!=null?pt.y:0)-14; ctx.save(); ctx.beginPath(); ctx.arc(x,y,8,0,Math.PI*2); ctx.fillStyle='#fff'; ctx.fill(); ctx.lineWidth=1.5; ctx.strokeStyle=ds.borderColor; ctx.stroke();
+    ctx.fillStyle=ds.borderColor; ctx.font='bold 11px sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText('i',x,y+0.5); ctx.restore(); }); }); }};
+function opcoesGraf(un, extra){
+  return Object.assign({responsive:true, maintainAspectRatio:false, animation:false, interaction:{mode:'nearest', intersect:false},
+    plugins:{legend:{position:'top', labels:{usePointStyle:true, boxWidth:8}},
+      tooltip:{callbacks:{label:c=>`${c.dataset.label}: ${inteiro(c.parsed.y)} ${un}`, afterLabel:c=>c.dataset._obs&&c.dataset._obs[c.dataIndex]?'ⓘ '+c.dataset._obs[c.dataIndex]:''}}},
+    scales:{y:{beginAtZero:true, ticks:{callback:v=>inteiro(v)}}, x:{grid:{display:false}}}}, extra||{});
+}
+function graficosDesempenho(d, alvo){
+  const lab=d.meses.map(mesCurtoAno);
+  const dsKm=d.mots.map(m=>({label:m.nome, data:d.st[m.id].map(x=>x.km), borderColor:corDe(m.id), backgroundColor:corDe(m.id), tension:.25, pointRadius:5, pointHoverRadius:7, borderWidth:2.5, _obs:d.meses.map(ym=>obsDe(m.id,ym))}));
+  const dsV=d.mots.map(m=>({label:m.nome, data:d.st[m.id].map(x=>x.n), backgroundColor:corDe(m.id), borderColor:corDe(m.id), borderRadius:4, _obs:d.meses.map(ym=>obsDe(m.id,ym))}));
+  return [new Chart(alvo.km,{type:'line', data:{labels:lab, datasets:dsKm}, options:opcoesGraf('km',alvo.opts), plugins:[plugObs]}),
+          new Chart(alvo.viag,{type:'bar', data:{labels:lab, datasets:dsV}, options:opcoesGraf('viagens',alvo.opts), plugins:[plugObs]})];
+}
+function desenharDesempenho(){
+  Object.values(GRAF).forEach(g=>{ try{ g.destroy(); }catch(e){} }); GRAF={};
+  if(pag!=='desempenho'||!window.Chart||!$('gKm')) return;
+  const [a,b]=graficosDesempenho(desempDados(), {km:$('gKm'), viag:$('gViag')}); GRAF={a,b};
+}
+function formObsDesemp(id, ym){
+  const d=desempDados(), mots=d.mots.length?d.mots:cad.motoristas, ms=mesesComViagem().length?mesesComViagem():[mesAtual()];
+  id=id||(mots[0]&&mots[0].id); ym=ym||d.meses[d.meses.length-1];
+  abrirModal({titulo:'Observação do mês', larg:'520px',
+    corpo:`<div class="fg"><label class="field"><span>Motorista</span><select class="inp" name="mot">${mots.map(m=>`<option value="${m.id}" ${m.id===id?'selected':''}>${esc(m.nome)}</option>`).join('')}</select></label>
+      <label class="field"><span>Mês</span><select class="inp" name="mes">${ms.map(m=>`<option value="${m}" ${m===ym?'selected':''}>${mesNomeCap(m)}</option>`).join('')}</select></label>
+      <label class="field full"><span>Observação</span><textarea class="inp" name="txt" rows="3" placeholder="Ex.: caminhão na oficina, férias, chuva…">${esc(obsDe(id,ym))}</textarea></label></div>
+      <div class="ajuda">Para apagar, deixe o texto em branco e salve.</div>`,
+    aoConfirmar:f=>{ cad.obsDesemp=cad.obsDesemp||{}; const k=obsKey(f.mot.value,f.mes.value), t=f.txt.value.trim();
+      if(t) cad.obsDesemp[k]=t; else delete cad.obsDesemp[k]; salvar(); toast(t?'Observação salva':'Observação apagada'); }});
+  const f=$('mform'); const carregar=()=>{ f.txt.value=obsDe(f.mot.value,f.mes.value); }; f.mot.onchange=carregar; f.mes.onchange=carregar;
+}
+async function pdfDesempenho(){
+  if(!window.jspdf){ toast('O gerador de PDF ainda não carregou.',true); return; }
+  const d=desempDados(); if(!d.mots.length) return;
+  const {jsPDF}=window.jspdf, doc=new jsPDF({unit:'mm',format:'a4',orientation:'portrait'}), PW=210, PH=297, ML=14, MR=PW-14, W=MR-ML, un=unidGrupo(d.grupo);
+  const per=periodoDesemp(d.meses), titulo='Desempenho dos motoristas', sub=GRUPOS[d.grupo]+' · '+per;
+  const topo=()=>{ doc.setFillColor(23,36,47); doc.rect(0,0,PW,20,'F'); doc.setTextColor(255,255,255); doc.setFont('times','bold'); doc.setFontSize(15); doc.text('Rodo W',ML,12.5);
+    doc.setFont('helvetica','normal'); doc.setFontSize(10); doc.text(tiraAc(titulo),MR,10,{align:'right'}); doc.setFontSize(8); doc.text(tiraAc(sub),MR,15,{align:'right'}); };
+  const h2=(t,y)=>{ doc.setFont('helvetica','bold'); doc.setFontSize(12); doc.setTextColor(23,36,47); doc.text(tiraAc(t),ML,y); };
+  const imgGraf=(fn,w,h)=>{ if(!window.Chart) return null; const cv=document.createElement('canvas'); cv.width=w; cv.height=h; cv.style.cssText='position:fixed;left:-9999px;top:0;width:'+w+'px;height:'+h+'px';
+    document.body.appendChild(cv); let ch; try{ ch=fn(cv); return cv.toDataURL('image/png'); }catch(e){ console.warn(e); return null; } finally{ try{ (Array.isArray(ch)?ch:[ch]).forEach(c=>c&&c.destroy()); }catch(e){} cv.remove(); } };
+  const opPdf={responsive:false, devicePixelRatio:2};
+  // página 1: os dois gráficos
+  topo(); h2('Km rodados por mês',32);
+  const g1=imgGraf(cv=>graficosDesempenho(d,{km:cv, viag:document.createElement('canvas'), opts:opPdf}), 900, 420);
+  if(g1&&doc.addImage) doc.addImage(g1,'PNG',ML,36,W,W*420/900);
+  const y2=36+W*420/900+12; h2('Viagens por mês',y2);
+  const g2=imgGraf(cv=>graficosDesempenho(d,{km:document.createElement('canvas'), viag:cv, opts:opPdf}), 900, 420);
+  if(g2&&doc.addImage) doc.addImage(g2,'PNG',ML,y2+4,W,W*420/900);
+  doc.setFont('helvetica','normal'); doc.setFontSize(8); doc.setTextColor(110,120,130);
+  doc.text(tiraAc('Cada motorista conta todas as viagens dele no mes, em qualquer placa. Carga media ignora viagens sem carga lancada.'),ML,PH-14);
+  // uma página por motorista
+  d.mots.forEach(m=>{
+    doc.addPage(); topo(); h2(m.nome,32);
+    const st=d.st[m.id], cols=['', ...d.meses.map(mesCurtoAno)], larg=[W*0.34, ...d.meses.map(()=>W*0.66/d.meses.length)];
+    const f1=x=>x==null?'-':dec(Math.round(x*10)/10);
+    const linhas=[['Viagens',...st.map(x=>inteiro(x.n))],['Km rodados',...st.map(x=>inteiro(x.km))],['Dias trabalhados',...st.map(x=>inteiro(x.dias))],
+      ['Km por viagem',...st.map(x=>x.n?inteiro(Math.round(x.kmv)):'-')],['Viagens por dia',...st.map(x=>x.dias?(Math.round(x.vpd*100)/100).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}):'-')]];
+    if(st.some(x=>x.toco!=null)) linhas.push(['Carga/viagem toco ('+un+')',...st.map(x=>f1(x.toco))]);
+    if(st.some(x=>x.truck!=null)) linhas.push(['Carga/viagem truck ('+un+')',...st.map(x=>f1(x.truck))]);
+    if(st.some(x=>x.outros!=null)) linhas.push(['Carga/viagem sem toco/truck ('+un+')',...st.map(x=>f1(x.outros))]);
+    let y=42; doc.setFont('helvetica','bold'); doc.setFontSize(8.5); doc.setTextColor(100,110,120);
+    let x=ML; cols.forEach((c,i)=>{ i?doc.text(c,x+larg[i]-1,y,{align:'right'}):0; x+=larg[i]; });
+    doc.setDrawColor(207,215,221); doc.setLineWidth(0.3); doc.line(ML,y+2,MR,y+2); y+=7;
+    linhas.forEach(l=>{ x=ML; doc.setFont('helvetica','normal'); doc.setFontSize(9); doc.setTextColor(30,40,50);
+      l.forEach((c,i)=>{ i?doc.text(String(c),x+larg[i]-1,y,{align:'right'}):doc.text(tiraAc(c),x+1,y); x+=larg[i]; });
+      doc.setDrawColor(226,231,235); doc.setLineWidth(0.15); doc.line(ML,y+2,MR,y+2); y+=6.5; });
+    y+=6; h2('Km e viagens por mes',y);
+    const gi=imgGraf(cv=>new Chart(cv,{type:'bar', data:{labels:d.meses.map(mesCurtoAno), datasets:[
+        {type:'line', label:'Km rodados', data:st.map(x=>x.km), borderColor:corDe(m.id), backgroundColor:corDe(m.id), yAxisID:'y', tension:.25, pointRadius:5, borderWidth:2.5, _obs:d.meses.map(ym=>obsDe(m.id,ym))},
+        {type:'bar', label:'Viagens', data:st.map(x=>x.n), backgroundColor:'rgba(120,130,140,.35)', borderRadius:4, yAxisID:'y2'}]},
+      options:{responsive:false, devicePixelRatio:2, animation:false, plugins:{legend:{position:'top'}}, scales:{y:{beginAtZero:true, position:'left', title:{display:true,text:'km'}}, y2:{beginAtZero:true, position:'right', grid:{display:false}, title:{display:true,text:'viagens'}}, x:{grid:{display:false}}}},
+      plugins:[plugObs]}), 900, 400);
+    if(gi&&doc.addImage) doc.addImage(gi,'PNG',ML,y+4,W,W*400/900);
+    y+=8+W*400/900+6;
+    const obs=d.meses.filter(ym=>obsDe(m.id,ym));
+    if(obs.length){ h2('Observacoes',y); y+=6; doc.setFont('helvetica','normal'); doc.setFontSize(9.5); doc.setTextColor(30,40,50);
+      obs.forEach(ym=>{ const t=doc.splitTextToSize?doc.splitTextToSize(tiraAc(mesNomeCap(ym)+': '+obsDe(m.id,ym)),W):[tiraAc(mesNomeCap(ym)+': '+obsDe(m.id,ym))]; doc.text(t,ML,y); y+=5.5*t.length; }); }
+  });
+  const n=doc.getNumberOfPages?doc.getNumberOfPages():1;
+  for(let i=1;i<=n;i++){ if(doc.setPage) doc.setPage(i); doc.setFont('helvetica','normal'); doc.setFontSize(7.5); doc.setTextColor(130,140,150); doc.text(`Emitido em ${br(hoje())} · página ${i} de ${n}`,PW/2,PH-6,{align:'center'}); }
+  doc.save(('desempenho_'+d.grupo+'_'+d.meses[0]+'_a_'+d.meses[d.meses.length-1]+'.pdf')); toast('PDF baixado');
 }
 function painelPorCaminhao(vs){
   if(!vs.length) return '';
