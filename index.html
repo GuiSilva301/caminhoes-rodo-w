@@ -222,6 +222,11 @@ body.arrastando-cx{user-select:none;cursor:grabbing}
 .dsp-g{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:6px}
 @media(max-width:900px){.dsp-g{grid-template-columns:1fr}}
 .dsp-c{position:relative;height:290px}
+.seis{margin-top:6px}
+.seis-t{font-size:12.5px;color:var(--ink3);margin-bottom:6px}
+.seis-l{display:flex;gap:6px;flex-wrap:wrap}
+.seis-c{display:flex;flex-direction:column;align-items:center;min-width:86px;padding:6px 8px;border:1px solid var(--line);border-radius:10px;font-size:12.5px;line-height:1.35}
+.seis-c .m{font-weight:700}.seis-c .k{color:var(--ink2)}
 .dsp-mot h2{display:flex;align-items:center;gap:8px}
 .dot{display:inline-block;width:12px;height:12px;border-radius:50%}
 .obs-i{color:#2b5f8a;cursor:help}
@@ -887,8 +892,7 @@ R.desempenho = () => {
   const optMes=sel=>(ms.length?ms:[mesAtual()]).map(m=>`<option value="${m}" ${m===sel?'selected':''}>${mesNomeCap(m)}</option>`).join('');
   const f1=x=>x==null?'—':dec(Math.round(x*10)/10), f2=x=>x==null?'—':dec(Math.round(x*100)/100);
   const tabela=m=>{ const st=d.st[m.id], linha=(rot,fn)=>`<tr><td>${rot}</td>${st.map(fn).map(x=>`<td class="n">${x}</td>`).join('')}</tr>`;
-    const ult=st[st.length-1], ant=st[st.length-2], varKm=ant&&ant.km?((ult.km-ant.km)/ant.km*100):null;
-    return `<div class="panel dsp-mot"><div class="panel-h"><div><h2><span class="dot" style="background:${corDe(m.id)}"></span>${esc(m.nome)}</h2>${varKm!=null?`<p class="sub">Km de ${mesCurto(d.meses[d.meses.length-1])} contra ${mesCurto(d.meses[d.meses.length-2])}: <b style="color:${varKm>=0?'#1f7a5c':'#b3261e'}">${varKm>=0?'▲':'▼'} ${dec(Math.abs(Math.round(varKm*10)/10))}%</b></p>`:''}</div></div>
+    return `<div class="panel dsp-mot"><div class="panel-h"><div><h2><span class="dot" style="background:${corDe(m.id)}"></span>${esc(m.nome)}</h2>${seisMeses(m.id, d.meses[d.meses.length-1])}</div></div>
       <div class="tw"><table><thead><tr><th></th>${d.meses.map(ym=>`<th class="n">${mesCurtoAno(ym)}${obsDe(m.id,ym)?' <span class="obs-i" title="'+esc(obsDe(m.id,ym))+'">ⓘ</span>':''}</th>`).join('')}</tr></thead><tbody>
       ${linha('Viagens',x=>inteiro(x.n))}${linha('Km rodados',x=>inteiro(x.km))}${linha('Dias trabalhados',x=>inteiro(x.dias))}${linha('Km por viagem',x=>x.n?inteiro(Math.round(x.kmv)):'—')}${linha('Viagens por dia',x=>x.dias?(Math.round(x.vpd*100)/100).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}):'—')}
       ${st.some(x=>x.toco!=null)?linha('Carga/viagem toco ('+un+')',x=>f1(x.toco)):''}${st.some(x=>x.truck!=null)?linha('Carga/viagem truck ('+un+')',x=>f1(x.truck)):''}${st.some(x=>x.outros!=null)?linha('Carga/viagem sem toco/truck ('+un+')',x=>f1(x.outros)):''}</tbody></table></div>
@@ -926,6 +930,16 @@ function graficosDesempenho(d, alvo){
   const dsV=d.mots.map(m=>({label:m.nome, data:d.st[m.id].map(x=>x.n), backgroundColor:corDe(m.id), borderColor:corDe(m.id), borderRadius:4, _obs:d.meses.map(ym=>obsDe(m.id,ym))}));
   return [new Chart(alvo.km,{type:'line', data:{labels:lab, datasets:dsKm}, options:opcoesGraf('km',alvo.opts), plugins:[plugObs]}),
           new Chart(alvo.viag,{type:'bar', data:{labels:lab, datasets:dsV}, options:opcoesGraf('viagens',alvo.opts), plugins:[plugObs]})];
+}
+/* Últimos 6 meses (terminando no mês final do filtro): km de cada mês e a variação contra o mês anterior */
+function seisMeses(id, fim){
+  const ms=Array.from({length:6},(_,i)=>somaMes(fim,i-5)), km=ym=>statsMot(id,ym).km;
+  const pct=(a,b)=>b?((a-b)/b*100):null;
+  const chips=ms.map(ym=>{ const k=km(ym), p=pct(k, km(somaMes(ym,-1)));
+    const v=!k?'<span class="muted">sem viagens</span>':p==null?'<span class="muted">—</span>':`<b style="color:${p>=0?'#1f7a5c':'#b3261e'}">${p>=0?'▲':'▼'} ${dec(Math.abs(Math.round(p*10)/10))}%</b>`;
+    return `<span class="seis-c"><span class="m">${mesCurtoAno(ym)}</span><span class="k">${k?inteiro(k)+' km':''}</span>${v}</span>`; }).join('');
+  const comKm=ms.slice(0,5).map(km).filter(x=>x>0), media=comKm.length?soma(comKm,x=>x)/comKm.length:0, pm=media?pct(km(fim),media):null;
+  return `<div class="seis"><div class="seis-t">Últimos 6 meses · km e variação contra o mês anterior${pm!=null?` · ${mesCurto(fim)} contra a média dos 5 meses anteriores: <b style="color:${pm>=0?'#1f7a5c':'#b3261e'}">${pm>=0?'▲':'▼'} ${dec(Math.abs(Math.round(pm*10)/10))}%</b>`:''}</div><div class="seis-l">${chips}</div></div>`;
 }
 function desenharDesempenho(){
   Object.values(GRAF).forEach(g=>{ try{ g.destroy(); }catch(e){} }); GRAF={};
