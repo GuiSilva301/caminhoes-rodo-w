@@ -953,15 +953,15 @@ async function pdfDesempenho(){
     doc.setFont('helvetica','normal'); doc.setFontSize(10); doc.text(tiraAc(titulo),MR,10,{align:'right'}); doc.setFontSize(8); doc.text(tiraAc(sub),MR,15,{align:'right'}); };
   const h2=(t,y)=>{ doc.setFont('helvetica','bold'); doc.setFontSize(12); doc.setTextColor(23,36,47); doc.text(tiraAc(t),ML,y); };
   const imgGraf=(fn,w,h)=>{ if(!window.Chart) return null; const cv=document.createElement('canvas'); cv.width=w; cv.height=h; cv.style.cssText='position:fixed;left:-9999px;top:0;width:'+w+'px;height:'+h+'px';
-    document.body.appendChild(cv); let ch; try{ ch=fn(cv); return cv.toDataURL('image/png'); }catch(e){ console.warn(e); return null; } finally{ try{ (Array.isArray(ch)?ch:[ch]).forEach(c=>c&&c.destroy()); }catch(e){} cv.remove(); } };
+    document.body.appendChild(cv); let ch; try{ ch=fn(cv); const b=document.createElement('canvas'); b.width=cv.width; b.height=cv.height; const x=b.getContext('2d'); x.fillStyle='#fff'; x.fillRect(0,0,b.width,b.height); x.drawImage(cv,0,0); return b.toDataURL('image/jpeg',0.9); }catch(e){ console.warn(e); return null; } finally{ try{ (Array.isArray(ch)?ch:[ch]).forEach(c=>c&&c.destroy()); }catch(e){} cv.remove(); } };
   const opPdf={responsive:false, devicePixelRatio:2};
   // página 1: os dois gráficos
   topo(); h2('Km rodados por mês',32);
   const g1=imgGraf(cv=>graficosDesempenho(d,{km:cv, viag:document.createElement('canvas'), opts:opPdf}), 900, 420);
-  if(g1&&doc.addImage) doc.addImage(g1,'PNG',ML,36,W,W*420/900);
+  if(g1&&doc.addImage) doc.addImage(g1,'JPEG',ML,36,W,W*420/900);
   const y2=36+W*420/900+12; h2('Viagens por mês',y2);
   const g2=imgGraf(cv=>graficosDesempenho(d,{km:document.createElement('canvas'), viag:cv, opts:opPdf}), 900, 420);
-  if(g2&&doc.addImage) doc.addImage(g2,'PNG',ML,y2+4,W,W*420/900);
+  if(g2&&doc.addImage) doc.addImage(g2,'JPEG',ML,y2+4,W,W*420/900);
   doc.setFont('helvetica','normal'); doc.setFontSize(8); doc.setTextColor(110,120,130);
   doc.text(tiraAc('Cada motorista conta todas as viagens dele no mes, em qualquer placa. Carga media ignora viagens sem carga lancada.'),ML,PH-14);
   // uma página por motorista
@@ -986,7 +986,7 @@ async function pdfDesempenho(){
         {type:'bar', label:'Viagens', data:st.map(x=>x.n), backgroundColor:'rgba(120,130,140,.35)', borderRadius:4, yAxisID:'y2'}]},
       options:{responsive:false, devicePixelRatio:2, animation:false, plugins:{legend:{position:'top'}}, scales:{y:{beginAtZero:true, position:'left', title:{display:true,text:'km'}}, y2:{beginAtZero:true, position:'right', grid:{display:false}, title:{display:true,text:'viagens'}}, x:{grid:{display:false}}}},
       plugins:[plugObs]}), 900, 400);
-    if(gi&&doc.addImage) doc.addImage(gi,'PNG',ML,y+4,W,W*400/900);
+    if(gi&&doc.addImage) doc.addImage(gi,'JPEG',ML,y+4,W,W*400/900);
     y+=8+W*400/900+6;
     const obs=d.meses.filter(ym=>obsDe(m.id,ym));
     if(obs.length){ h2('Observacoes',y); y+=6; doc.setFont('helvetica','normal'); doc.setFontSize(9.5); doc.setTextColor(30,40,50);
