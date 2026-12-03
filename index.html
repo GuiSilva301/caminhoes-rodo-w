@@ -1433,12 +1433,12 @@ function formCaixa(id){
       <label class="field full"><span>Outra referência (opcional)</span><input class="inp" name="vTxt" value="${esc(v.texto||'')}" placeholder="Ex.: fazenda, cooperativa, aluguel"></label>`; })()}
       <label class="field full"><span>Mês de referência (opcional)</span><input class="inp" type="month" name="ref" value="${esc(l.ref||'')}"><span class="ajuda" style="display:block;font-weight:400">Ex.: pagamento feito em novembro referente ao trabalho de outubro.</span></label>
     </div>
-    ${id?(l.parcela?`<div class="ajuda" style="margin:4px 0 10px">Parcela <b>${l.parcela.n} de ${l.parcela.de}</b>. Mudar aqui altera só esta parcela.</div>`:''):`
+    ${l.parcela?`<div class="ajuda" style="margin:4px 0 10px">Parcela <b>${l.parcela.n} de ${l.parcela.de}</b>. Mudar aqui altera só esta parcela.</div>`:`
     <div class="fg" style="margin-top:4px">
       <label class="field"><span>Parcelas</span><input class="inp num" type="number" name="parcelas" min="1" max="120" value="1" inputmode="numeric" oninput="prevParc()"></label>
       <label class="field" id="parcModoF" style="display:none"><span>O valor informado é</span><select class="inp" name="parcModo" onchange="prevParc()"><option value="parcela">De cada parcela</option><option value="total">O total (dividir nas parcelas)</option></select></label>
       <div class="field full ajuda" id="parcPrev" style="margin-top:-4px"></div>
-    </div>`}
+    </div>${id?`<div class="ajuda" style="margin:-6px 0 10px">Para dividir este lançamento em parcelas, coloque o número de parcelas: ele vira a 1ª e as outras caem nos meses seguintes.</div>`:''}`}
     <label class="toggle"><input type="checkbox" name="pago" ${l.pago?'checked':''}> Já foi pago / recebido</label>
     <div class="ajuda">Pode lançar contas de meses passados: o lançamento vai para o mês da data escolhida.${id?'':' Em lançamento parcelado, só as parcelas com data até hoje ficam marcadas como pagas.'}</div>
     ${campoAnexos(l.anexos)}`,
@@ -1463,11 +1463,13 @@ function formCaixa(id){
       if(!o.desc||!o.data){ toast('Preencha a descrição e o dia.',true); return false; }
       if(o.valor<=0){ toast(ds.length?'Os descontos são maiores que o valor bruto.':'Informe o valor.',true); return false; }
       try{ o.anexos=await salvarAnexos('caixa'); }catch(e){ return false; }
-      const nParc=id?1:Math.max(1,Math.min(120,int(f.parcelas&&f.parcelas.value)||1));
+      const nParc=(id&&l.parcela)||!f.parcelas?1:Math.max(1,Math.min(120,int(f.parcelas.value)||1));
       if(nParc>1){
         if(ds.length){ toast('Lançamento parcelado não funciona junto com descontos. Tire os descontos ou lance sem parcelas.',true); return false; }
         const ps=parcelasDe(o, nParc, f.parcModo.value), gid=uid(), t=Date.now();
-        ps.forEach((x,k)=>cad.caixa.lancs.push({...o, id:uid()+k, criado:t+k, desc:`${o.desc} (${k+1}/${nParc})`, data:x.data, valor:x.valor, rateio:x.rateio, pago:o.pago&&x.data<=hoje(), anexos:k?[]:o.anexos, parcela:{grupo:gid, n:k+1, de:nParc}}));
+        ps.forEach((x,k)=>{ const nova={...o, desc:`${o.desc} (${k+1}/${nParc})`, data:x.data, valor:x.valor, rateio:x.rateio, pago:o.pago&&x.data<=hoje(), anexos:k?[]:o.anexos, parcela:{grupo:gid, n:k+1, de:nParc}};
+          const orig=id&&!k?cad.caixa.lancs.find(z=>z.id===id):null;
+          if(orig) Object.assign(orig,nova); else cad.caixa.lancs.push({...nova, id:uid()+k, criado:t+k}); });
         salvar(); toast(`${nParc} parcelas lançadas, até ${br(ps[nParc-1].data)}`); return;
       }
       if(id) Object.assign(cad.caixa.lancs.find(x=>x.id===id)||l,o); else cad.caixa.lancs.push({id:uid(), criado:Date.now(), ...o});
