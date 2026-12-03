@@ -1411,7 +1411,7 @@ function formCaixa(id){
     <div class="fg">
       <label class="field full"><span>Descrição</span><input class="inp" name="desc" value="${esc(l.desc)}" placeholder="Ex.: parcela do caminhão, salários, frete da Calp" required></label>
       <label class="field"><span>Dia</span><input class="inp" type="date" name="data" value="${esc(l.data)}" required ${id?'':`onchange="this.form.pago.checked=this.value.slice(0,7)<mesAtual()"`}></label>
-      <label class="field"><span id="cxValLbl">Valor (R$)</span><input class="inp num" name="valor" inputmode="decimal" value="${fmtInp(l.valor)}" required></label>
+      <label class="field"><span id="cxValLbl">Valor (R$)</span><input class="inp num" name="valor" inputmode="decimal" value="${fmtInp(l.valor)}" required oninput="prevParc()"></label>
       ${(()=>{ const v=vincDe(l); return `
       <div class="field" id="cxUmCam" style="${(l.rateio||[]).length?'display:none':''}"><span style="display:block;font-size:13px;font-weight:600;color:var(--ink2);margin-bottom:6px">Caminhão (opcional)</span><select class="inp" name="vPlaca" onchange="calcDesc()"><option value="">—</option>${optsPlaca(v.placa||'')}</select>
         <button type="button" class="link" style="margin-top:6px;font-size:13px" onclick="iniciarRateio()">Dividir entre vários caminhões</button></div>
@@ -1421,8 +1421,14 @@ function formCaixa(id){
       <label class="field full"><span>Outra referência (opcional)</span><input class="inp" name="vTxt" value="${esc(v.texto||'')}" placeholder="Ex.: fazenda, cooperativa, aluguel"></label>`; })()}
       <label class="field full"><span>Mês de referência (opcional)</span><input class="inp" type="month" name="ref" value="${esc(l.ref||'')}"><span class="ajuda" style="display:block;font-weight:400">Ex.: pagamento feito em novembro referente ao trabalho de outubro.</span></label>
     </div>
+    ${id?(l.parcela?`<div class="ajuda" style="margin:4px 0 10px">Parcela <b>${l.parcela.n} de ${l.parcela.de}</b>. Mudar aqui altera só esta parcela.</div>`:''):`
+    <div class="fg" style="margin-top:4px">
+      <label class="field"><span>Parcelas</span><input class="inp num" type="number" name="parcelas" min="1" max="120" value="1" inputmode="numeric" oninput="prevParc()"></label>
+      <label class="field" id="parcModoF" style="display:none"><span>O valor informado é</span><select class="inp" name="parcModo" onchange="prevParc()"><option value="parcela">De cada parcela</option><option value="total">O total (dividir nas parcelas)</option></select></label>
+      <div class="field full ajuda" id="parcPrev" style="margin-top:-4px"></div>
+    </div>`}
     <label class="toggle"><input type="checkbox" name="pago" ${l.pago?'checked':''}> Já foi pago / recebido</label>
-    <div class="ajuda">Pode lançar contas de meses passados: o lançamento vai para o mês da data escolhida.</div>
+    <div class="ajuda">Pode lançar contas de meses passados: o lançamento vai para o mês da data escolhida.${id?'':' Em lançamento parcelado, só as parcelas com data até hoje ficam marcadas como pagas.'}</div>
     ${campoAnexos(l.anexos)}`,
     extra:id?`<button type="button" class="btn danger" style="margin-right:auto" onclick="apagarCaixa('${id}')">${I.lixo}Apagar</button>`:'',
     aoConfirmar:async f=>{
@@ -1445,6 +1451,13 @@ function formCaixa(id){
       if(!o.desc||!o.data){ toast('Preencha a descrição e o dia.',true); return false; }
       if(o.valor<=0){ toast(ds.length?'Os descontos são maiores que o valor bruto.':'Informe o valor.',true); return false; }
       try{ o.anexos=await salvarAnexos('caixa'); }catch(e){ return false; }
+      const nParc=id?1:Math.max(1,Math.min(120,int(f.parcelas&&f.parcelas.value)||1));
+      if(nParc>1){
+        if(ds.length){ toast('Lançamento parcelado não funciona junto com descontos. Tire os descontos ou lance sem parcelas.',true); return false; }
+        const ps=parcelasDe(o, nParc, f.parcModo.value), gid=uid(), t=Date.now();
+        ps.forEach((x,k)=>cad.caixa.lancs.push({...o, id:uid()+k, criado:t+k, desc:`${o.desc} (${k+1}/${nParc})`, data:x.data, valor:x.valor, rateio:x.rateio, pago:o.pago&&x.data<=hoje(), anexos:k?[]:o.anexos, parcela:{grupo:gid, n:k+1, de:nParc}}));
+        salvar(); toast(`${nParc} parcelas lançadas, até ${br(ps[nParc-1].data)}`); return;
+      }
       if(id) Object.assign(cad.caixa.lancs.find(x=>x.id===id)||l,o); else cad.caixa.lancs.push({id:uid(), criado:Date.now(), ...o});
       salvar();
       if(!noMes(o.data,V.mes)){ V.mes=o.data.slice(0,7); toast('Lançado em '+mesNome(V.mes)); }
@@ -1568,9 +1581,43 @@ function formConfigCaixa(){
     <div class="ajuda">Salário base = fixo + benefícios − vales, faltas e descontos. Viagens extras = viagens marcadas como extra. Cada comissão sai na data de pagamento escolhida nela; o dia aqui é só a sugestão para novas comissões. Se os descontos forem maiores que o salário base, a diferença sai das extras e depois das comissões.</div>`,
     aoConfirmar:f=>{ const d=int(f.dia.value), x=int(f.diaX.value), c2=int(f.diaC.value); if([d,x,c2].some(v=>v<1||v>31)){ toast('Dias entre 1 e 31.',true); return false; } cad.caixa.config={dia:d, diaExtras:x, diaComissao:c2, mes:f.mes.value}; salvar(); toast('Configuração salva'); }});
 }
+/* Parcelas: mesmo dia nos meses seguintes (dia 31 vira o último dia do mês). Valor "total" é dividido e os centavos que sobram vão na última. */
+function dataMaisMeses(iso, k){
+  const [y,m,d]=iso.split('-').map(Number), ym=somaMes(iso.slice(0,7),k), [yy,mm]=ym.split('-').map(Number);
+  return ym+'-'+pad(Math.min(d, new Date(yy,mm,0).getDate()));
+}
+function parcelasDe(o, n, modo){
+  const tot=modo==='total'?r2(o.valor):r2(o.valor*n), base=modo==='total'?Math.floor(tot/n*100)/100:r2(o.valor);
+  return Array.from({length:n},(_,k)=>{
+    const valor=k<n-1?base:r2(tot-base*(n-1));
+    let rateio=(o.rateio||[]).map(r=>({...r, valor:r2(modo==='total'?r.valor*valor/o.valor:r.valor)}));
+    if(rateio.length){ const dif=r2(valor-soma(rateio,r=>r.valor)); rateio[rateio.length-1].valor=r2(rateio[rateio.length-1].valor+dif); }
+    return {data:dataMaisMeses(o.data,k), valor, rateio};
+  });
+}
+function prevParc(){
+  const f=$('mform'); if(!f||!f.parcelas) return;
+  const n=Math.max(1,Math.min(120,int(f.parcelas.value)||1)); $('parcModoF').style.display=n>1?'':'none';
+  if(n<2||!f.data.value||!num(f.valor.value)){ $('parcPrev').innerHTML=''; return; }
+  const ps=parcelasDe({valor:num(f.valor.value), data:f.data.value, rateio:[]}, n, f.parcModo.value), iguais=ps[0].valor===ps[n-1].valor;
+  $('parcPrev').innerHTML=`<b>${n}x de ${brl(ps[0].valor)}</b>${iguais?'':` (a última de ${brl(ps[n-1].valor)})`} · total ${brl(r2(soma(ps,x=>x.valor)))} · de ${br(ps[0].data)} a ${br(ps[n-1].data)}. Cada parcela vira um lançamento no mês dela, com "(1/${n})", "(2/${n})"… na descrição.`;
+}
 function apagarCaixa(id){
   const l=cad.caixa.lancs.find(x=>x.id===id); if(!l) return;
+  if(l.parcela){
+    const prox=cad.caixa.lancs.filter(x=>x.parcela&&x.parcela.grupo===l.parcela.grupo&&x.parcela.n>=l.parcela.n);
+    abrirModal({titulo:'Apagar parcela', desc:`${esc(l.desc)} · ${brl(l.valor)} em ${br(l.data)}.<br>É a parcela ${l.parcela.n} de ${l.parcela.de}.`, ok:'Apagar só esta', perigo:true,
+      extra:prox.length>1?`<button type="button" class="btn danger" style="margin-right:auto" onclick="apagarParcelas('${id}')">Apagar esta e as ${prox.length-1} seguintes</button>`:'',
+      aoConfirmar:()=>{ apagarAnexosDe(l.anexos); cad.caixa.lancs=cad.caixa.lancs.filter(x=>x.id!==id); salvar(); toast('Parcela apagada'); }});
+    return;
+  }
   confirmar('Apagar este lançamento?', `${esc(l.desc)} · ${brl(l.valor)} em ${br(l.data)}.${(l.anexos||[]).length?' Os documentos anexados também serão apagados.':''}`, 'Apagar', ()=>{ apagarAnexosDe(l.anexos); cad.caixa.lancs=cad.caixa.lancs.filter(x=>x.id!==id); salvar(); toast('Lançamento apagado'); });
+}
+function apagarParcelas(id){
+  const l=cad.caixa.lancs.find(x=>x.id===id); if(!l||!l.parcela) return;
+  const fora=cad.caixa.lancs.filter(x=>x.parcela&&x.parcela.grupo===l.parcela.grupo&&x.parcela.n>=l.parcela.n);
+  fora.forEach(x=>apagarAnexosDe(x.anexos)); const ids=new Set(fora.map(x=>x.id));
+  cad.caixa.lancs=cad.caixa.lancs.filter(x=>!ids.has(x.id)); salvar(); fecharModal(); toast(fora.length+' parcelas apagadas');
 }
 function copiarCaixa(){
   const de=V.mes, para=somaMes(de,1), ls=cad.caixa.lancs.filter(l=>noMes(l.data,de));
