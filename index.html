@@ -588,7 +588,7 @@ function escutar(){
   const pronto=fonte=>{
     if(Object.keys(chegou).length===3){ redesenhar(); return; }
     chegou[fonte]=1;
-    if(Object.keys(chegou).length===3){ $('carregando').style.display='none'; religarPorPlaca(); render(); setTimeout(gravarAgenda,1500); }
+    if(Object.keys(chegou).length===3){ $('carregando').style.display='none'; religarPorPlaca(); semearProlabore(); render(); setTimeout(gravarAgenda,1500); }
   };
   const erro=err=>{ console.error(err); $('carregando').style.display='none';
     toast(err.code==='permission-denied'?'Esta conta não tem acesso aos dados.':'Erro ao carregar os dados.', true); };
@@ -676,7 +676,7 @@ function seletorMes(){ return `<div class="mesnav"><button class="icon-btn" oncl
 R.inicio = () => {
   const ym=V.mes, vs=viagens.filter(v=>noMes(v.data,ym)), gs=gastos.filter(g=>noMes(g.data,ym));
   const ext=vs.filter(v=>v.extra);
-  const semFixo=cad.motoristas.filter(m=>m.ativo!==false && periodo(m,ym).dentro && !num(m.fixo));
+  const semFixo=cad.motoristas.filter(m=>m.ativo!==false && !ehPL(m) && periodo(m,ym).dentro && !num(m.fixo));
   const porMot=ativosNoMes(ym).map(m=>{ const a=vs.filter(v=>v.motoristaId===m.id); return {m, n:a.length, km:soma(a,v=>v.km), ext:a.filter(v=>v.extra).length}; });
   const porCam=cad.caminhoes.map(c=>{ const a=vs.filter(v=>normPlaca(v.placa)===normPlaca(c.placa)), g=gs.filter(x=>normPlaca(x.placa)===normPlaca(c.placa)); return {c, n:a.length, km:soma(a,v=>v.km), carga:soma(a,v=>v.carga), gasto:soma(g,x=>x.valor)}; }).filter(x=>x.c.ativo!==false||x.n||x.gasto);
   return `
@@ -872,6 +872,14 @@ function statsMot(id, ym){
 }
 const obsKey=(id,ym)=>id+'|'+ym;
 const obsDe=(id,ym)=>(cad.obsDesemp||{})[obsKey(id,ym)]||'';
+/* Sócios (pró-labore) não têm salário fixo de motorista */
+const ehPL=m=>!!m&&m.remun==='prolabore';
+const nomeFixo=m=>ehPL(m)?'Pró-labore':'Salário fixo';
+function semearProlabore(){
+  if(cad.plSeed1||SEM_DADOS) return;
+  cad.motoristas.forEach(m=>{ if(/^waldemar\b/i.test(m.nome.trim())&&!m.remun){ m.remun='prolabore'; if(num(m.fixo)===1) m.fixo=0; } });
+  cad.plSeed1=true; salvar();
+}
 function semearObs(){
   if(cad.obsSeed1||SEM_DADOS) return;
   const w=cad.motoristas.find(m=>m.nome.trim().toLowerCase()==='warley'); if(!w) return;
@@ -1300,7 +1308,7 @@ R.fechamento = () => {
     <div class="tools">${seletorMes()}${rs.length?`<button class="btn sec" onclick="pdfHolerite(${JSON.stringify(ms.map(m=>m.id)).replace(/"/g,"'")})">${I.pdf}Todos em PDF</button>`:''}</div></div>
   <div class="faixa">
     <div><div class="l">Total a pagar</div><div class="v money">${brl(tot)}</div><div class="s">${rs.length} motorista(s)</div></div>
-    <div><div class="l">Salários fixos</div><div class="v money">${brl(soma(rs,r=>r.fixo))}</div></div>
+    <div><div class="l">Salários fixos${rs.some(r=>ehPL(r.m))?' e pró-labore':''}</div><div class="v money">${brl(soma(rs,r=>r.fixo))}</div></div>
     <div><div class="l">Viagens extras</div><div class="v money">${brl(soma(rs,r=>r.valorExtras))}</div><div class="s">${soma(rs,r=>r.extras.length)} viagem(ns)</div></div>
     <div><div class="l">Vales e descontos</div><div class="v money">${brl(soma(rs,r=>r.totDesc))}</div></div>
   </div>
@@ -1311,11 +1319,11 @@ function cartaoHolerite(r){
   const ln=(a,b,cls)=>`<div class="ln"><span>${a}</span><span class="money ${cls||''}">${b}</span></div>`;
   return `<div class="holerite ${ab?'aberto':''}">
     <div class="topo" onclick="V.abertos['${id}']=!V.abertos['${id}'];render()">${av(r.m)}
-      <div class="nome"><b>${esc(r.m.nome)}</b><span class="muted" style="font-size:13px">${r.viagens} viagem(ns) · ${inteiro(r.km)} km${r.extras.length?` · <span class="tag t-warn">${r.extras.length} extra(s)</span>`:''}${r.m.desligamento&&noMes(r.m.desligamento,V.mes)?` · <span class="tag t-mut">desligado em ${brCurto(r.m.desligamento)}</span>`:''}${!r.fixoCheio?' · <span class="tag t-bad">sem salário fixo</span>':''}</span></div>
+      <div class="nome"><b>${esc(r.m.nome)}</b><span class="muted" style="font-size:13px">${r.viagens} viagem(ns) · ${inteiro(r.km)} km${r.extras.length?` · <span class="tag t-warn">${r.extras.length} extra(s)</span>`:''}${r.m.desligamento&&noMes(r.m.desligamento,V.mes)?` · <span class="tag t-mut">desligado em ${brCurto(r.m.desligamento)}</span>`:''}${ehPL(r.m)?' · <span class="tag t-mut">sócio · pró-labore</span>':!r.fixoCheio?' · <span class="tag t-bad">sem salário fixo</span>':''}</span></div>
       <div class="liq"><div class="muted" style="font-size:12px">Líquido</div><div class="money">${brl(r.liquido)}</div></div></div>
     <div class="corpo"><div>
       <div class="bloco-t">A receber</div>
-      ${ln(r.p.parcial?`Salário proporcional <span class="muted">(${r.p.dias} dias${r.m.desligamento&&noMes(r.m.desligamento,V.mes)?', desligado em '+brCurto(r.m.desligamento):''}${r.m.admissao&&noMes(r.m.admissao,V.mes)?', admitido em '+brCurto(r.m.admissao):''})</span>`:'Salário fixo',brl(r.fixo))}
+      ${ln(r.p.parcial?`Salário proporcional <span class="muted">(${r.p.dias} dias${r.m.desligamento&&noMes(r.m.desligamento,V.mes)?', desligado em '+brCurto(r.m.desligamento):''}${r.m.admissao&&noMes(r.m.admissao,V.mes)?', admitido em '+brCurto(r.m.admissao):''})</span>`:nomeFixo(r.m),brl(r.fixo))}
       ${r.comissoes.map(l=>ln(`Comissão${l.desc&&!/^comiss[aã]o$/i.test(l.desc)?' · '+esc(l.desc):''} <span class="muted">(paga em ${brCurto(pagamentoComissao(l))})</span>`,brl(l.valor),'pos')).join('')}
       ${r.extras.map(v=>ln(`Viagem extra ${brCurto(v.data)} · ${esc(fmtPlaca(v.placa))}${v.rota?' · '+esc(v.rota):''}`,brl(v.valorExtra),'pos')).join('')}
       ${r.receitas.map(l=>ln(esc(l.desc)+` <span class="muted">(${quando(l)})</span>`,brl(l.valor),'pos')).join('')}
@@ -1362,7 +1370,7 @@ function pdfHolerite(ids){
     doc.text(`${r.viagens} viagem(ns) no mes  |  ${inteiro(r.km)} km`,ML,y+5.5); y+=14;
     const sec=t=>{ novaPag(); doc.setFont('helvetica','bold'); doc.setFontSize(9); doc.setTextColor(29,90,122); doc.text(t,ML,y); y+=5.5; };
     const ln=(a,b,neg)=>{ novaPag(); doc.setFont('helvetica','normal'); doc.setFontSize(10); doc.setTextColor(60,70,80); doc.text(tira(a),ML,y); doc.setTextColor(neg?178:23,neg?58:36,neg?72:47); doc.text((neg?'- ':'')+real(b),MR,y,{align:'right'}); doc.setDrawColor(226,231,235); doc.setLineWidth(0.2); doc.line(ML,y+2,MR,y+2); y+=7; };
-    sec('A RECEBER'); ln(r.p.parcial?`Salario proporcional (${r.p.dias} dias)`:'Salario fixo',r.fixo);
+    sec('A RECEBER'); ln(r.p.parcial?`Salario proporcional (${r.p.dias} dias)`:ehPL(r.m)?'Pro-labore':'Salario fixo',r.fixo);
     r.comissoes.forEach(l=>ln(`Comissao${l.desc&&!/^comiss[aã]o$/i.test(l.desc)?' - '+l.desc:''} (paga em ${br(pagamentoComissao(l))})`,l.valor));
     r.extras.forEach(v=>ln(`Viagem extra ${brCurto(v.data)} - ${fmtPlaca(v.placa)}${v.rota?' - '+v.rota:''}`,v.valorExtra));
     r.receitas.forEach(l=>ln(`${l.desc} (${quando(l)})`,l.valor));
@@ -1449,7 +1457,7 @@ function caixaAutoTodos(ym){
   const [y,m]=ym.split('-').map(Number), ult=new Date(y,m,0).getDate(), dia=ym+'-'+pad(Math.min(cfg.dia,ult)), diaX=ym+'-'+pad(Math.min(cfg.diaExtras,ult));
   const out=[];
   ativosNoMes(ref).forEach(mo=>{ const d=divisaoPagamento(mo.id,ref);
-    if(d.base>0){ const key='sal:'+ref+':'+mo.id; out.push({id:key, auto:'salario', ref, motoristaId:mo.id, tipo:'saida', data:dia, desc:`Salário ${mo.nome} (${refTxt(ref)})`, valor:d.base, pago:!!pagos[key]}); }
+    if(d.base>0){ const key='sal:'+ref+':'+mo.id; out.push({id:key, auto:'salario', ref, motoristaId:mo.id, tipo:'saida', data:dia, desc:`${ehPL(mo)?'Pró-labore':'Salário'} ${mo.nome} (${refTxt(ref)})`, valor:d.base, pago:!!pagos[key]}); }
     if(d.extras>0){ const key='ext:'+ref+':'+mo.id; out.push({id:key, auto:'extras', ref, motoristaId:mo.id, tipo:'saida', data:diaX, desc:`Viagens extras ${mo.nome} (${refTxt(ref)})`, valor:d.extras, pago:!!pagos[key]}); }
   });
   // cada comissão no dia de pagamento escolhido
@@ -2249,8 +2257,8 @@ R.cadastros = () => `
   <div class="head"><div><h1>Motoristas e caminhões</h1><p>Um caminhão pode rodar com motoristas diferentes; cada viagem guarda o motorista e a placa.</p></div></div>
   <div class="grid2">
   <div class="panel"><div class="panel-h"><div><h2>Motoristas</h2><p class="sub">O salário fixo entra no fechamento de cada mês.</p></div><button class="btn sm" onclick="formMot()">${I.lancar}Novo</button></div>
-    <div class="tw"><table><thead><tr><th>Nome</th><th class="n">Salário fixo</th><th></th></tr></thead><tbody>
-    ${[...cad.motoristas].sort((a,b)=>!!a.desligamento-!!b.desligamento).map(m=>`<tr${m.desligamento?' style="opacity:.7"':''}><td><span class="pessoa">${av(m)}<span>${esc(m.nome)}${m.ativo===false?' <span class="tag t-mut">inativo</span>':''}${m.desligamento?`<br><span class="tag t-mut">desligado em ${br(m.desligamento)}</span>`:''}${pixLinha(m)}</span></span></td><td class="n money">${num(m.fixo)?brl(m.fixo):'<span class="tag t-bad">não informado</span>'}${(m.beneficios||[]).length?`<div class="muted" style="font-size:12px;font-family:Manrope;white-space:normal">+ ${m.beneficios.map(b=>esc(b.desc)).join(', ')}</div>`:''}</td>
+    <div class="tw"><table><thead><tr><th>Nome</th><th class="n">Salário / pró-labore</th><th></th></tr></thead><tbody>
+    ${[...cad.motoristas].sort((a,b)=>!!a.desligamento-!!b.desligamento).map(m=>`<tr${m.desligamento?' style="opacity:.7"':''}><td><span class="pessoa">${av(m)}<span>${esc(m.nome)}${m.ativo===false?' <span class="tag t-mut">inativo</span>':''}${m.desligamento?`<br><span class="tag t-mut">desligado em ${br(m.desligamento)}</span>`:''}${pixLinha(m)}</span></span></td><td class="n money">${ehPL(m)?`${num(m.fixo)?brl(m.fixo):'—'}<div class="muted" style="font-size:12px;font-family:Manrope">Pró-labore (sócio)</div>`:num(m.fixo)?brl(m.fixo):'<span class="tag t-bad">não informado</span>'}${(m.beneficios||[]).length?`<div class="muted" style="font-size:12px;font-family:Manrope;white-space:normal">+ ${m.beneficios.map(b=>esc(b.desc)).join(', ')}</div>`:''}</td>
       <td class="act">${clipBtn(m.anexos)}${m.desligamento?'':`<button class="btn sm ghost" onclick="formDesligar('${m.id}')">Desligar</button>`}<button class="icon-btn" title="Editar" onclick="formMot('${m.id}')">${I.editar}</button><button class="icon-btn" title="Apagar" onclick="apagarMot('${m.id}')">${I.lixo}</button></td></tr>`).join('')}
     </tbody></table></div></div>
   <div class="panel"><div class="panel-h"><div><h2>Caminhões</h2><p class="sub">A placa liga as viagens e os gastos de manutenção.</p></div><button class="btn sm" onclick="formCam()">${I.lancar}Novo</button></div>
@@ -2275,7 +2283,8 @@ function formMot(id){
   BEN=JSON.parse(JSON.stringify(m.beneficios||[]));
   abrirModal({titulo:id?'Editar motorista':'Novo motorista', larg:'640px',
     corpo:`<div class="fg"><label class="field"><span>Nome</span><input class="inp" name="nome" value="${esc(m.nome)}" required></label>
-    <label class="field"><span>Salário fixo mensal (R$)</span><input class="inp num" name="fixo" inputmode="decimal" value="${fmtInp(m.fixo)}"></label>
+    <label class="field"><span>Tipo</span><select class="inp" name="remun" onchange="this.form.querySelector('[data-fixo]').textContent=this.value==='prolabore'?'Pró-labore mensal (R$, opcional)':'Salário fixo mensal (R$)'"><option value="salario" ${!ehPL(m)?'selected':''}>Motorista (salário)</option><option value="prolabore" ${ehPL(m)?'selected':''}>Sócio / dono (pró-labore)</option></select></label>
+    <label class="field"><span data-fixo>${ehPL(m)?'Pró-labore mensal (R$, opcional)':'Salário fixo mensal (R$)'}</span><input class="inp num" name="fixo" inputmode="decimal" value="${fmtInp(m.fixo)}"></label>
     <label class="field"><span>Admissão (opcional)</span><input class="inp" type="date" name="adm" value="${esc(m.admissao||'')}"></label>
     <label class="field"><span>Desligamento</span><input class="inp" type="date" name="des" value="${esc(m.desligamento||'')}"></label>
     <label class="field full"><span>Chave Pix para pagamento (opcional)</span><input class="inp" name="pix" value="${esc(m.pix||'')}" placeholder="CPF, celular, e-mail ou chave aleatória" autocomplete="off"></label>
@@ -2294,7 +2303,7 @@ function formMot(id){
       if(bens.some(b=>b.ate&&b.desde&&b.ate<b.desde)){ toast('O mês “até” não pode ser antes do “a partir de”.',true); return false; }
       if(f.adm.value&&f.des.value&&f.des.value<f.adm.value){ toast('O desligamento não pode ser antes da admissão.',true); return false; }
       let anexos; try{ anexos=await salvarAnexos('motorista'); }catch(e){ return false; }
-      const o={nome, anexos, pix:f.pix.value.trim(), obs:f.obs.value.trim(), fixo:num(f.fixo.value), ativo:f.ativo.checked, admissao:f.adm.value, desligamento:f.des.value, beneficios:bens.map(b=>({id:b.id,desc:b.desc.trim(),valor:num(b.valor),tipo:b.tipo,desde:b.desde||'',ate:b.ate||''}))};
+      const o={nome, remun:f.remun.value, anexos, pix:f.pix.value.trim(), obs:f.obs.value.trim(), fixo:num(f.fixo.value), ativo:f.ativo.checked, admissao:f.adm.value, desligamento:f.des.value, beneficios:bens.map(b=>({id:b.id,desc:b.desc.trim(),valor:num(b.valor),tipo:b.tipo,desde:b.desde||'',ate:b.ate||''}))};
       if(id) Object.assign(cad.motoristas.find(x=>x.id===id)||m,o); else cad.motoristas.push({id:uid(),...o});
       salvar(); toast('Motorista salvo'); }});
   desenharBen();
