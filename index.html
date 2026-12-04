@@ -22,6 +22,9 @@
 html,body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.5 "Manrope",system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
 button,input,select,textarea{font:inherit;color:inherit}
 :focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.ocultar #main .money,.ocultar #main .val{filter:blur(9px);user-select:none;transition:filter .15s}
+.ocultar #main .money *,.ocultar #main .val *{filter:none}
+.btn.olho{padding-left:11px;padding-right:11px}
 .money{font-family:var(--money);font-variant-numeric:tabular-nums lining-nums;letter-spacing:-.01em}
 .pos{color:var(--jade)} .neg{color:var(--wine)} .muted{color:var(--ink3)}
 h1,h2,h3{margin:0;font-weight:700;letter-spacing:-.015em}
@@ -453,6 +456,8 @@ const unidade = placa => (cam(placa)||{}).tipo==='leite' ? 'L' : 'kg';
 const tipoNome = t => t==='leite' ? 'Leite' : 'Ração';
 function toast(msg, erro){ const t=$('toast'); t.textContent=msg; t.className='on'+(erro?' err':''); clearTimeout(toast.h); toast.h=setTimeout(()=>t.className='',3000); }
 const I = {
+  olho:'<svg class="i" viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',
+  olhoFechado:'<svg class="i" viewBox="0 0 24 24"><path d="M3 3l18 18"/><path d="M10.6 5.1A9.8 9.8 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4M6.6 6.6C3.6 8.4 2 12 2 12s3.6 7 10 7c1.9 0 3.5-.6 4.9-1.4"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>',
   desempenho:'<svg class="i" viewBox="0 0 24 24"><path d="M4 19h16"/><path d="M5 15l4-5 4 3 6-7"/><circle cx="9" cy="10" r="1"/><circle cx="13" cy="13" r="1"/></svg>',
   alca:'<svg class="i" viewBox="0 0 24 24"><path d="M5 9h14M5 15h14"/></svg>',
   inicio:'<svg class="i" viewBox="0 0 24 24"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg>',
@@ -630,6 +635,19 @@ const MAIS_IDS=['caixa','relatorios','desempenho','motoristas','manutencao','cad
 let pag='inicio';
 const V = { mes: mesAtual(), fMot:'', fPlaca:'', lMot:'', gPlaca:'', abertos:{} };
 function ir(p, opts){ pag=p; if(opts) Object.assign(V,opts); fecharMais(); history.replaceState(null,'','#'+p); window.scrollTo(0,0); render(); }
+/* Olhinho: esconde os valores em R$ da tela (fica lembrado neste aparelho) */
+let OCULTAR=(()=>{ try{ return localStorage.getItem('rodow_ocultar')==='1'; }catch(e){ return false; } })();
+document.documentElement.classList.toggle('ocultar',OCULTAR);
+const botaoOlho=()=>`<button class="btn sec olho" onclick="alternarOlho()" title="${OCULTAR?'Mostrar os valores':'Esconder os valores'}" aria-label="${OCULTAR?'Mostrar os valores':'Esconder os valores'}" aria-pressed="${OCULTAR}">${OCULTAR?I.olhoFechado:I.olho}</button>`;
+function alternarOlho(){ OCULTAR=!OCULTAR; try{ localStorage.setItem('rodow_ocultar',OCULTAR?'1':'0'); }catch(e){} document.documentElement.classList.toggle('ocultar',OCULTAR); render(); }
+function marcarValores(){
+  if(!OCULTAR) return;
+  const w=document.createTreeWalker($('main'),NodeFilter.SHOW_TEXT,{acceptNode:n=>/R\$/.test(n.nodeValue)&&!n.parentElement.closest('.money,.val,select,option,textarea')?NodeFilter.FILTER_ACCEPT:NodeFilter.FILTER_SKIP});
+  const ns=[]; while(w.nextNode()) ns.push(w.currentNode);
+  ns.forEach(n=>{ const f=document.createDocumentFragment(); let i=0; const t=n.nodeValue, re=/[−-]?\s?R\$\s?[−-]?[\d.]+(,\d+)?/g; let m;
+    while((m=re.exec(t))){ f.append(t.slice(i,m.index)); const sp=document.createElement('span'); sp.className='val'; sp.textContent=m[0]; f.append(sp); i=m.index+m[0].length; }
+    f.append(t.slice(i)); n.replaceWith(f); });
+}
 function render(){
   if(window.ARRASTANDO){ window.RENDER_PENDENTE=true; return; }
   const nVenc=(()=>{ try{ return contasAVencer(3).length; }catch(e){ return 0; } })();
@@ -642,6 +660,7 @@ function render(){
   }).join('');
   $('main').innerHTML = (R[pag]||R.inicio)();
   document.querySelectorAll('[data-meio]').forEach(x=>x.indeterminate=true);
+  marcarValores();
   if(pag==='desempenho') setTimeout(desenharDesempenho,0); else if(Object.keys(GRAF).length) desenharDesempenho();
 }
 function sheet(itens){ $('maisSheet').innerHTML=itens.map(([fn,ic,n])=>`<button onclick="fecharMais();${fn}">${I[ic]}${n}</button>`).join(''); $('mais').classList.add('on'); }
@@ -680,7 +699,7 @@ R.inicio = () => {
   const porMot=ativosNoMes(ym).map(m=>{ const a=vs.filter(v=>v.motoristaId===m.id); return {m, n:a.length, km:soma(a,v=>v.km), ext:a.filter(v=>v.extra).length}; });
   const porCam=cad.caminhoes.map(c=>{ const a=vs.filter(v=>normPlaca(v.placa)===normPlaca(c.placa)), g=gs.filter(x=>normPlaca(x.placa)===normPlaca(c.placa)); return {c, n:a.length, km:soma(a,v=>v.km), carga:soma(a,v=>v.carga), gasto:soma(g,x=>x.valor)}; }).filter(x=>x.c.ativo!==false||x.n||x.gasto);
   return `
-  <div class="head"><div><h1>Início</h1><p>Resumo do mês: viagens, quilômetros e gastos de manutenção.</p></div><div class="tools">${seletorMes()}</div></div>
+  <div class="head"><div><h1>Início</h1><p>Resumo do mês: viagens, quilômetros e gastos de manutenção.</p></div><div class="tools">${botaoOlho()}${seletorMes()}</div></div>
   ${painelVencimentos()}
   ${semFixo.length?`<div class="aviso"><div><b>Salário fixo ainda não cadastrado</b>${semFixo.map(m=>esc(m.nome)).join(', ')}. O fechamento só fica completo depois de preencher em <button class="link" onclick="ir('cadastros')">Motoristas e caminhões</button>.</div></div>`:''}
   <div class="faixa">
@@ -1305,7 +1324,7 @@ R.fechamento = () => {
   const tot=soma(rs,r=>r.liquido);
   return `
   <div class="head"><div><h1>Fechamento do mês</h1><p>Salário fixo + viagens extras + receitas avulsas − vales − faltas − descontos avulsos. Toque num motorista para ver o detalhe.</p></div>
-    <div class="tools">${seletorMes()}${rs.length?`<button class="btn sec" onclick="pdfHolerite(${JSON.stringify(ms.map(m=>m.id)).replace(/"/g,"'")})">${I.pdf}Todos em PDF</button>`:''}</div></div>
+    <div class="tools">${botaoOlho()}${seletorMes()}${rs.length?`<button class="btn sec" onclick="pdfHolerite(${JSON.stringify(ms.map(m=>m.id)).replace(/"/g,"'")})">${I.pdf}Todos em PDF</button>`:''}</div></div>
   <div class="faixa">
     <div><div class="l">Total a pagar</div><div class="v money">${brl(tot)}</div><div class="s">${rs.length} motorista(s)</div></div>
     <div><div class="l">Salários fixos${rs.some(r=>ehPL(r.m))?' e pró-labore':''}</div><div class="v money">${brl(soma(rs,r=>r.fixo))}</div></div>
@@ -1527,7 +1546,7 @@ R.caixa = () => {
   const falta=c.menor && c.menor.saldo<0;
   return `
   <div class="head"><div><h1>Fluxo de caixa</h1><p>Quanto tinha no começo do mês, o que vai entrar e o que vai sair em cada dia. O saldo mostra quanto sobra depois de cada lançamento.</p></div>
-    <div class="tools">${seletorMes()}<button class="btn" onclick="formCaixa()">${I.lancar}Novo lançamento</button></div></div>
+    <div class="tools">${botaoOlho()}${seletorMes()}<button class="btn" onclick="formCaixa()">${I.lancar}Novo lançamento</button></div></div>
   ${!c.temInicio?`<div class="aviso info"><div><b>Informe o saldo do começo do mês</b>Quanto tinha na conta no dia 1º de ${mesNome(ym)}. <button class="link" onclick="formSaldo()">Informar saldo inicial</button>${podePuxar?` · <button class="link" onclick="usarSaldoAnterior()">Usar o saldo final de ${MESES[+ant.slice(5)-1]} (${brl(cAnt.fim)})</button>`:''}</div></div>`:''}
   ${painelVencimentos()}
   ${falta?`<div class="aviso" style="background:var(--winebg);color:#6d1d27"><div><b>Vai faltar dinheiro em ${br(c.menor.data)}</b>O saldo chega a ${brl(c.menor.saldo)}. É preciso ter mais ${brl(-c.menor.saldo)} na conta até esse dia.</div></div>`:''}
