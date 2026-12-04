@@ -22,8 +22,6 @@
 html,body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.5 "Manrope",system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
 button,input,select,textarea{font:inherit;color:inherit}
 :focus-visible{outline:2px solid var(--acc);outline-offset:2px}
-.ocultar #main .money,.ocultar #main .val{filter:blur(9px);user-select:none;transition:filter .15s}
-.ocultar #main .money *,.ocultar #main .val *{filter:none}
 .btn.olho{padding-left:11px;padding-right:11px}
 .money{font-family:var(--money);font-variant-numeric:tabular-nums lining-nums;letter-spacing:-.01em}
 .pos{color:var(--jade)} .neg{color:var(--wine)} .muted{color:var(--ink3)}
@@ -642,11 +640,9 @@ const botaoOlho=()=>`<button class="btn sec olho" onclick="alternarOlho()" title
 function alternarOlho(){ OCULTAR=!OCULTAR; try{ localStorage.setItem('rodow_ocultar',OCULTAR?'1':'0'); }catch(e){} document.documentElement.classList.toggle('ocultar',OCULTAR); render(); }
 function marcarValores(){
   if(!OCULTAR) return;
-  const w=document.createTreeWalker($('main'),NodeFilter.SHOW_TEXT,{acceptNode:n=>/R\$/.test(n.nodeValue)&&!n.parentElement.closest('.money,.val,select,option,textarea')?NodeFilter.FILTER_ACCEPT:NodeFilter.FILTER_SKIP});
+  const w=document.createTreeWalker($('main'),NodeFilter.SHOW_TEXT,{acceptNode:n=>/R\$/.test(n.nodeValue)&&!n.parentElement.closest('select,option,textarea')?NodeFilter.FILTER_ACCEPT:NodeFilter.FILTER_SKIP});
   const ns=[]; while(w.nextNode()) ns.push(w.currentNode);
-  ns.forEach(n=>{ const f=document.createDocumentFragment(); let i=0; const t=n.nodeValue, re=/[−-]?\s?R\$\s?[−-]?[\d.]+(,\d+)?/g; let m;
-    while((m=re.exec(t))){ f.append(t.slice(i,m.index)); const sp=document.createElement('span'); sp.className='val'; sp.textContent=m[0]; f.append(sp); i=m.index+m[0].length; }
-    f.append(t.slice(i)); n.replaceWith(f); });
+  ns.forEach(n=>{ n.nodeValue=n.nodeValue.replace(/[−+-]?R\$\s?[−-]?[\d.]+(,\d+)?/g,'R$ ******'); });
 }
 function render(){
   if(window.ARRASTANDO){ window.RENDER_PENDENTE=true; return; }
