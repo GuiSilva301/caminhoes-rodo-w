@@ -1751,7 +1751,7 @@ let AGENDA_ULT='';
 function gravarAgenda(){
   if(SEM_DADOS||typeof db==='undefined') return;
   try{
-    const itens=contasAVencer(45).map(l=>({data:l.data, desc:l.desc, valor:r2(l.valor)}));
+    const itens=contasAVencer(45).map(l=>({id:String(l.id), data:l.data, desc:l.desc, valor:r2(l.valor)}));
     const txt=JSON.stringify(itens); if(txt===AGENDA_ULT) return; AGENDA_ULT=txt;
     db.collection('dados').doc('agenda').set({itens, em:Date.now()}).catch(e=>console.warn('agenda',e));
   }catch(e){ console.warn('agenda',e); }
