@@ -449,7 +449,7 @@ const iniciais = n => String(n||'?').trim().split(/\s+/).slice(0,2).map(p=>p[0])
 const mot = id => cad.motoristas.find(m=>m.id===id) || {id, nome:'(motorista apagado)'};
 const cam = placa => cad.caminhoes.find(c=>normPlaca(c.placa)===normPlaca(placa));
 const av = m => `<span class="av" style="background:${corDe(m.id)}">${esc(iniciais(m.nome))}</span>`;
-const placaTag = p => `<span class="placa">${esc(fmtPlaca(p)||'—')}</span>`;
+const placaTag = p => fmtPlaca(p)?`<span class="placa">${esc(fmtPlaca(p))}</span>`:'<span class="muted">sem caminhão</span>';
 const unidade = placa => (cam(placa)||{}).tipo==='leite' ? 'L' : 'kg';
 const tipoNome = t => t==='leite' ? 'Leite' : 'Ração';
 function toast(msg, erro){ const t=$('toast'); t.textContent=msg; t.className='on'+(erro?' err':''); clearTimeout(toast.h); toast.h=setTimeout(()=>t.className='',3000); }
@@ -1082,7 +1082,7 @@ function formViagem(id, dataPadrao){
     corpo:`<div class="fg">
       <label class="field"><span>Data</span><input class="inp" type="date" name="data" value="${esc(v.data)}" required></label>
       <label class="field"><span>Motorista</span><select class="inp" name="mot" required><option value="">Escolha…</option>${optsMot(v.motoristaId)}</select></label>
-      <label class="field"><span>Caminhão</span><select class="inp" name="placa" required><option value="">Escolha…</option>${optsPlaca(v.placa)}</select></label>
+      <label class="field"><span>Caminhão</span><select class="inp" name="placa"><option value="">Sem caminhão (não anotado)</option>${optsPlaca(v.placa)}</select></label>
       <label class="field"><span>Rota / destino</span><input class="inp" name="rota" value="${esc(v.rota||'')}" placeholder="Ex.: Calp"></label>
     </div><div class="fg3">
       <label class="field"><span>Km saída</span><input class="inp num" name="ks" inputmode="numeric" value="${v.kmSaida||''}" oninput="calcKm(this.form)"></label>
@@ -1100,7 +1100,7 @@ function formViagem(id, dataPadrao){
       const o={...v, data:f.data.value, motoristaId:f.mot.value, placa:fmtPlaca(f.placa.value), rota:f.rota.value.trim(),
         kmSaida:int(f.ks.value), kmChegada:int(f.kc.value), km:int(f.km.value), bocas:int(f.bocas.value), carga:int(f.carga.value),
         obs:f.obs.value.trim(), frete:r2(num(f.frete.value)), extra:f.extra.checked, valorExtra:f.extra.checked?num(f.vext.value):0};
-      if(!o.data||!o.motoristaId||!o.placa){ toast('Preencha data, motorista e caminhão.',true); return false; }
+      if(!o.data||!o.motoristaId){ toast('Preencha data e motorista.',true); return false; }
       if(o.extra && o.valorExtra<=0){ toast('Informe o valor da viagem extra.',true); return false; }
       if(!o.km && o.kmChegada>o.kmSaida) o.km=o.kmChegada-o.kmSaida;
       try{ o.anexos=await salvarAnexos('viagem'); }catch(e){ return false; }
@@ -1185,7 +1185,7 @@ function acharPlaca(txt){
 function parseLinhas(txt){
   const ano=V.mes.slice(0,4);
   return String(txt||'').split(/\r?\n/).map(l=>l.trim()).filter(Boolean).map(l=>l.split(/\t|;/).map(x=>x.trim())).filter(c=>lerData(c[0],ano)).map(c=>{
-    const ks=int(c[2]), kc=int(c[3]); let km=int(c[4]); if(!km && kc>ks) km=kc-ks;
+    const ks=int(c[2]), kc=int(c[3]); let km=int(c[4]); if(!km && ks && kc>ks) km=kc-ks;
     return { importar:true, data:lerData(c[0],ano), rota:c[1]||'', kmSaida:ks, kmChegada:kc, km, bocas:int(c[5]), carga:int(c[6]), placaLida:c[7]||'', placa:acharPlaca(c[7]), obs:c[8]||'', frete:r2(num(c[9])) };
   });
 }
@@ -1199,16 +1199,17 @@ function previaImport(){
 function desenharPrevia(){
   const ls=IMP.linhas;
   if(!ls.length){ $('impPrev').innerHTML=$('mform').txt.value.trim()?'<div class="aviso">Nenhuma linha reconhecida. Cada linha precisa começar pela data (ex.: 01/10/2026).</div>':''; return; }
-  const n=ls.filter(l=>l.importar).length, dup=ls.filter(l=>l.dup).length, semPlaca=ls.filter(l=>l.importar&&!l.placa).length, kmErr=ls.filter(l=>l.kmSaida&&l.kmChegada&&l.kmChegada-l.kmSaida!==l.km).length;
+  const n=ls.filter(l=>l.importar).length, dup=ls.filter(l=>l.dup).length, semPlaca=ls.filter(l=>l.importar&&!l.placa&&normPlaca(l.placaLida)).length, vazias=ls.filter(l=>l.importar&&!l.placa&&!normPlaca(l.placaLida)).length, kmErr=ls.filter(l=>l.kmSaida&&l.kmChegada&&l.kmChegada-l.kmSaida!==l.km).length;
   $('impPrev').innerHTML=`
     ${dup?`<div class="aviso"><div><b>${dup} viagem(ns) já estão no sistema</b>Ficaram desmarcadas para não lançar duas vezes.</div></div>`:''}
-    ${semPlaca?`<div class="aviso"><div><b>Placa não encontrada em ${semPlaca} linha(s)</b>Escolha o caminhão nessas linhas antes de gravar.</div></div>`:''}
+    ${semPlaca?`<div class="aviso"><div><b>Placa não encontrada em ${semPlaca} linha(s)</b>A placa escrita não está cadastrada. Escolha o caminhão ou deixe “Sem caminhão”.</div></div>`:''}
+    ${vazias?`<div class="aviso info"><div><b>${vazias} linha(s) sem caminhão</b>O motorista não anotou. Vão ser gravadas sem caminhão; dá para completar depois editando a viagem.</div></div>`:''}
     ${kmErr?`<div class="aviso info"><div><b>Km não bate em ${kmErr} linha(s)</b>Chegada − saída é diferente dos km anotados. Confira na foto.</div></div>`:''}
     <div class="tw"><table class="prev"><thead><tr><th></th><th>Data</th><th>Placa</th><th>Rota</th><th class="n">Km saída</th><th class="n">Km chegada</th><th class="n">Km</th><th class="n">Bocas</th><th class="n">Carga</th><th class="n">Frete (R$)</th><th>Obs.</th></tr></thead><tbody>
     ${ls.map((l,i)=>`<tr class="${l.dup?'dup':''} ${l.importar?'':'off'}">
       <td><input type="checkbox" class="chk" ${l.importar?'checked':''} onchange="IMP.linhas[${i}].importar=this.checked;desenharPrevia()" aria-label="Importar linha"></td>
       <td><input class="inp" type="date" value="${l.data}" onchange="IMP.linhas[${i}].data=this.value" style="width:140px"></td>
-      <td><select class="inp" onchange="IMP.linhas[${i}].placa=this.value;desenharPrevia()" style="width:130px;${l.placa?'':'border-color:var(--wine)'}"><option value="">${esc(l.placaLida||'?')}</option>${optsPlaca(l.placa)}</select></td>
+      <td><select class="inp" onchange="IMP.linhas[${i}].placa=this.value;desenharPrevia()" style="width:130px;${l.placa||!normPlaca(l.placaLida)?'':'border-color:var(--wine)'}"><option value="">${normPlaca(l.placaLida)?esc(l.placaLida)+' (sem caminhão)':'Sem caminhão'}</option>${optsPlaca(l.placa)}</select></td>
       <td><input class="inp" value="${esc(l.rota)}" onchange="IMP.linhas[${i}].rota=this.value" style="width:110px"></td>
       ${['kmSaida','kmChegada','km','bocas','carga'].map(k=>`<td><input class="inp num" inputmode="numeric" value="${l[k]||''}" onchange="IMP.linhas[${i}].${k}=int(this.value);desenharPrevia()" style="width:${k==='bocas'?'56px':'92px'}"></td>`).join('')}
       <td><input class="inp num" inputmode="decimal" value="${l.frete?fmtInp(l.frete):''}" onchange="IMP.linhas[${i}].frete=r2(num(this.value));desenharPrevia()" style="width:100px"></td>
@@ -1222,7 +1223,7 @@ async function gravarImport(f){
   if(!motId){ toast('Escolha o motorista da folha.',true); return false; }
   if(!f.txt.value.trim()){ toast('A caixa “Texto da leitura” está vazia. Mande as fotos no chat do Claude e cole aqui o texto que ele devolver.',true); f.txt.focus(); return false; }
   if(!ls.length){ toast('Nenhuma linha marcada para gravar.',true); return false; }
-  if(ls.some(l=>!l.placa||!l.data)){ toast('Há linhas sem placa ou sem data.',true); return false; }
+  if(ls.some(l=>!l.data)){ toast('Há linhas sem data.',true); return false; }
   if(preparandoFoto){ toast('Aguarde a foto terminar de carregar.',true); return false; }
   try{
     // cada foto num documento próprio (uma por vez, para não passar do limite de envio)
@@ -1230,7 +1231,7 @@ async function gravarImport(f){
     for(const img of (IMP.fotos||[])){ const fid=uid(); await db.collection('fotos').doc(fid).set({img, tipo:'folha', motoristaId:motId, criado:Date.now()}); fotoIds.push(fid); }
     const batch=db.batch(), fotoId=fotoIds[0]||'';
     const agora=Date.now();
-    ls.forEach((l,i)=>batch.set(db.collection('viagens').doc(uid()+i),{data:l.data, motoristaId:motId, placa:fmtPlaca(l.placa), rota:l.rota, kmSaida:l.kmSaida, kmChegada:l.kmChegada, km:l.km, bocas:l.bocas, carga:l.carga, obs:l.obs, frete:l.frete||0, extra:false, valorExtra:0, fotoId, fotoIds, criado:agora+i}));
+    ls.forEach((l,i)=>batch.set(db.collection('viagens').doc(uid()+i),{data:l.data, motoristaId:motId, placa:fmtPlaca(l.placa), rota:l.rota, kmSaida:l.kmSaida, kmChegada:l.kmChegada, km:l.km, bocas:l.bocas, carga:l.carga, obs:!l.placa&&normPlaca(l.placaLida)&&!String(l.obs||'').includes(l.placaLida)?[`placa anotada: ${l.placaLida}`,l.obs].filter(Boolean).join(' · '):l.obs, frete:l.frete||0, extra:false, valorExtra:0, fotoId, fotoIds, criado:agora+i}));
     await batch.commit();
     const ym=ls[0].data.slice(0,7); V.mes=ym; V.fMot=motId; V.fPlaca=''; pag='viagens'; history.replaceState(null,'','#viagens');
     toast(ls.length+' viagem(ns) gravada(s)');
