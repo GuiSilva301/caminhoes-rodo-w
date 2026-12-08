@@ -1438,7 +1438,7 @@ function pdfHolerite(ids){
    com o saldo dia a dia para ver quando o dinheiro fica curto.
    ======================================================================= */
 function cfgCaixa(){ const c=cad.caixa.config||{}, d=v=>Math.min(31,Math.max(1,v));
-  return {dia:d(int(c.dia)||1), diaExtras:d(int(c.diaExtras)||15), diaComissao:d(int(c.diaComissao)||15), mes:c.mes==='mesmo'?'mesmo':'seguinte'}; }
+  return {dia:d(int(c.dia)||1), diaExtras:d(int(c.diaExtras)||15), diaComissao:d(int(c.diaComissao)||15), diaPrev:d(int(c.diaPrev)||25), mes:c.mes==='mesmo'?'mesmo':'seguinte'}; }
 /* Lançamentos automáticos do caixa (não ficam gravados, são calculados):
    - salário líquido de cada motorista, no dia configurado (padrão: dia 5 do mês seguinte)
    - cada vale (adiantamento), no dia em que foi dado */
@@ -1535,7 +1535,12 @@ function caixaMes(ym){
   const ent=r2(soma(ls.filter(l=>l.tipo==='entrada'),l=>l.valor)), sai=r2(soma(ls.filter(l=>l.tipo!=='entrada'),l=>l.valor));
   const aPagar=r2(soma(ls.filter(l=>l.tipo!=='entrada'&&!l.pago),l=>l.valor)), aReceber=r2(soma(ls.filter(l=>l.tipo==='entrada'&&!l.pago),l=>l.valor));
   const atual=r2(num(ini)+(ent-aReceber)-(sai-aPagar));
-  return {temInicio:ini!==undefined&&ini!==null&&ini!=='', inicio:num(ini), linhas, ent, sai, aPagar, aReceber, atual, fim:r2(num(ini)+ent-sai), menor};
+  // previsão até o dia escolhido (padrão 25, dia em que os motoristas recebem)
+  const diaPrev=cfgCaixa().diaPrev, ultimoDia=new Date(+ym.slice(0,4),+ym.slice(5,7),0).getDate(), corte=ym+'-'+pad(Math.min(diaPrev,ultimoDia));
+  const ate=linhas.filter(l=>l.data<=corte), mesInteiro=corte>=ym+'-'+pad(ultimoDia);
+  const prev={dia:Math.min(diaPrev,ultimoDia), data:corte, mesInteiro, saldo:ate.length?ate[ate.length-1].saldo:num(ini),
+    aPagar:r2(soma(ate.filter(l=>l.tipo!=='entrada'&&!l.pago),l=>l.valor)), aReceber:r2(soma(ate.filter(l=>l.tipo==='entrada'&&!l.pago),l=>l.valor))};
+  return {temInicio:ini!==undefined&&ini!==null&&ini!=='', inicio:num(ini), linhas, ent, sai, aPagar, aReceber, atual, fim:r2(num(ini)+ent-sai), menor, prev};
 }
 R.caixa = () => {
   const ym=V.mes, c=caixaMes(ym), ant=somaMes(ym,-1), cAnt=caixaMes(ant);
@@ -1550,8 +1555,10 @@ R.caixa = () => {
   <div class="saldos2">
     <div class="sd ${c.atual<0?'neg':''}"><div class="l">${ym===mesAtual()?'Tenho agora':ym<mesAtual()?'Fiquei com (pelo que foi pago)':'Com o que já está pago'}</div><div class="v money">${brl(c.atual)}</div>
       <div class="s">Começo do mês + o que já foi recebido − o que já foi pago (linhas marcadas como pagas).</div></div>
-    <div class="sd fim ${c.fim<0?'neg':''}"><div class="l">Vou ter no fim do mês</div><div class="v money">${brl(c.fim)}</div>
-      <div class="s">${c.aPagar?`falta pagar ${brl(c.aPagar)}`:'nada a pagar'}${c.aReceber?` · falta receber ${brl(c.aReceber)}`:''}${c.menor&&c.menor.saldo<c.fim?` · menor saldo ${brl(c.menor.saldo)} em ${brCurto(c.menor.data)}`:''}</div></div>
+    ${c.prev.mesInteiro?`<div class="sd fim ${c.fim<0?'neg':''}"><div class="l">Vou ter no fim do mês</div><div class="v money">${brl(c.fim)}</div>
+      <div class="s">${c.aPagar?`falta pagar ${brl(c.aPagar)}`:'nada a pagar'}${c.aReceber?` · falta receber ${brl(c.aReceber)}`:''}${c.menor&&c.menor.saldo<c.fim?` · menor saldo ${brl(c.menor.saldo)} em ${brCurto(c.menor.data)}`:''}</div></div>`
+    :`<div class="sd fim ${c.prev.saldo<0?'neg':''}"><div class="l">Vou ter até dia ${c.prev.dia} <button class="link" style="font-size:12px" onclick="formConfigCaixa()">mudar</button></div><div class="v money">${brl(c.prev.saldo)}</div>
+      <div class="s">${c.prev.aPagar?`falta pagar ${brl(c.prev.aPagar)} até ${brCurto(c.prev.data)}`:`nada a pagar até ${brCurto(c.prev.data)}`}${c.prev.aReceber?` · falta receber ${brl(c.prev.aReceber)}`:''} · no fim do mês: <b class="${c.fim<0?'neg':''}">${brl(c.fim)}</b></div></div>`}
   </div>
   <div class="faixa f3">
     <div style="cursor:pointer" onclick="formSaldo()"><div class="l">Começou o mês com ${I.editar}</div><div class="v money">${c.temInicio?brl(c.inicio):'<span class="muted">—</span>'}</div><div class="s">toque para mudar</div></div>
@@ -1824,9 +1831,10 @@ function formConfigCaixa(){
     corpo:`<div class="fg"><label class="field"><span>Salário base: dia</span><input class="inp num" name="dia" inputmode="numeric" value="${c.dia}"></label>
     <label class="field"><span>Viagens extras: dia</span><input class="inp num" name="diaX" inputmode="numeric" value="${c.diaExtras}"></label>
     <label class="field"><span>Comissão (dia sugerido)</span><input class="inp num" name="diaC" inputmode="numeric" value="${c.diaComissao}"></label>
+    <label class="field"><span>Saldo previsto até o dia</span><input class="inp num" name="diaP" inputmode="numeric" value="${c.diaPrev}"></label>
     <label class="field full"><span>Mês</span><select class="inp" name="mes"><option value="seguinte" ${c.mes==='seguinte'?'selected':''}>Mês seguinte (trabalhou em outubro, recebe em novembro)</option><option value="mesmo" ${c.mes==='mesmo'?'selected':''}>No próprio mês</option></select></label></div>
     <div class="ajuda">Salário base = fixo + benefícios − vales, faltas e descontos. Viagens extras = viagens marcadas como extra. Cada comissão sai na data de pagamento escolhida nela; o dia aqui é só a sugestão para novas comissões. Se os descontos forem maiores que o salário base, a diferença sai das extras e depois das comissões.</div>`,
-    aoConfirmar:f=>{ const d=int(f.dia.value), x=int(f.diaX.value), c2=int(f.diaC.value); if([d,x,c2].some(v=>v<1||v>31)){ toast('Dias entre 1 e 31.',true); return false; } cad.caixa.config={dia:d, diaExtras:x, diaComissao:c2, mes:f.mes.value}; salvar(); toast('Configuração salva'); }});
+    aoConfirmar:f=>{ const d=int(f.dia.value), x=int(f.diaX.value), c2=int(f.diaC.value), dp=int(f.diaP.value); if([d,x,c2,dp].some(v=>v<1||v>31)){ toast('Dias entre 1 e 31.',true); return false; } cad.caixa.config={dia:d, diaExtras:x, diaComissao:c2, diaPrev:dp, mes:f.mes.value}; salvar(); toast('Configuração salva'); }});
 }
 /* Parcelas: mesmo dia nos meses seguintes (dia 31 vira o último dia do mês). Valor "total" é dividido e os centavos que sobram vão na última. */
 function dataMaisMeses(iso, k){
