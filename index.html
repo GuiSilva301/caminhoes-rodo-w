@@ -1624,12 +1624,41 @@ function formSaldo(){
     aoConfirmar:f=>{ const t=f.v.value.trim(); if(!t){ toast('Informe o valor.',true); return false; } cad.caixa.saldos[V.mes]=num(t); salvar(); toast('Saldo inicial salvo'); }});
 }
 function usarSaldoAnterior(){ cad.caixa.saldos[V.mes]=caixaMes(somaMes(V.mes,-1)).fim; salvar(); toast('Saldo inicial salvo'); render(); }
+/* Manutenção lançada pelo fluxo de caixa (e vice-versa): o lançamento guarda manutIds, cada gasto guarda caixaId */
+const manutDoLanc=l=>(l&&l.manutIds||[]).map(i=>gastos.find(g=>g.id===i)).filter(Boolean);
+async function sincManut(f, lanc, total){
+  const antigos=manutDoLanc(lanc);
+  if(f.tipo.value!=='saida'||!f.ehManut||!f.ehManut.checked){
+    if(antigos.length){ for(const g of antigos) await apagarDoc('manutencoes',g.id); toast('Removido também da Manutenção'); }
+    delete lanc.manutIds; return;
+  }
+  const v=lanc.vinc||{}, partes=(lanc.rateio||[]).filter(r=>r.placa).length
+    ? lanc.rateio.filter(r=>r.placa).map(r=>({placa:r.placa, valor:r2(r.valor*total/lanc.valor)}))
+    : [{placa:v.placa||'', valor:r2(total)}];
+  const ids=[];
+  for(const [k,pt] of partes.entries()){
+    const velho=antigos.find(g=>normPlaca(g.placa)===normPlaca(pt.placa))||(partes.length===1?antigos[0]:null);
+    const g={...(velho||{criado:Date.now()+k}), id:velho?velho.id:uid()+'m'+k, data:lanc.data, placa:fmtPlaca(pt.placa), motoristaId:v.motoristaId||'',
+      tipo:f.mTipo.value, valor:pt.valor, desc:lanc.desc.replace(/ \(\d+\/\d+\)$/,''), oficina:f.mOfic.value.trim(), km:int(f.mKm.value), caixaId:lanc.id};
+    await gravar('manutencoes',g); ids.push(g.id);
+  }
+  for(const g of antigos) if(!ids.includes(g.id)) await apagarDoc('manutencoes',g.id);
+  lanc.manutIds=ids;
+}
+/* Ao apagar parcelas: a manutenção ligada passa para a próxima parcela que sobrar; se não sobrar nenhuma, é apagada também */
+function soltarManut(ids){
+  cad.caixa.lancs.filter(l=>ids.has(l.id)&&(l.manutIds||[]).length).forEach(l=>{
+    const resto=l.parcela?cad.caixa.lancs.filter(x=>x.parcela&&x.parcela.grupo===l.parcela.grupo&&!ids.has(x.id)).sort((a,b)=>a.parcela.n-b.parcela.n)[0]:null;
+    manutDoLanc(l).forEach(g=>{ if(resto) gravar('manutencoes',{...g, caixaId:resto.id}); else apagarDoc('manutencoes',g.id); });
+    if(resto) resto.manutIds=l.manutIds;
+  });
+}
 function formCaixa(id){
   const l=id?cad.caixa.lancs.find(x=>x.id===id):{tipo:'saida', data:noMes(hoje(),V.mes)?hoje():V.mes+'-01', desc:'', valor:0, pago:V.mes<mesAtual()};
   if(!l) return;
   abrirModal({titulo:id?'Editar lançamento':'Novo lançamento no caixa',
     corpo:`<input type="hidden" name="tipo" value="${l.tipo}">
-    <div class="seg" id="segCx" style="margin-top:8px"><button type="button" class="${l.tipo!=='entrada'?'on':''}" onclick="this.form.tipo.value='saida';[...this.parentNode.children].forEach(b=>b.classList.toggle('on',b===this))">Vou pagar</button><button type="button" class="${l.tipo==='entrada'?'on':''}" onclick="this.form.tipo.value='entrada';[...this.parentNode.children].forEach(b=>b.classList.toggle('on',b===this))">Vou receber</button></div>
+    <div class="seg" id="segCx" style="margin-top:8px"><button type="button" class="${l.tipo!=='entrada'?'on':''}" onclick="this.form.tipo.value='saida';$('cxManutBox').style.display='';[...this.parentNode.children].forEach(b=>b.classList.toggle('on',b===this))">Vou pagar</button><button type="button" class="${l.tipo==='entrada'?'on':''}" onclick="this.form.tipo.value='entrada';$('cxManutBox').style.display='none';[...this.parentNode.children].forEach(b=>b.classList.toggle('on',b===this))">Vou receber</button></div>
     <div class="fg">
       <label class="field full"><span>Descrição</span><input class="inp" name="desc" value="${esc(l.desc)}" placeholder="Ex.: parcela do caminhão, salários, frete da Calp" required></label>
       <label class="field"><span>Dia</span><input class="inp" type="date" name="data" value="${esc(l.data)}" required ${id?'':`onchange="this.form.pago.checked=this.value.slice(0,7)<mesAtual()"`}></label>
@@ -1650,6 +1679,14 @@ function formCaixa(id){
       <div class="field full ajuda" id="parcPrev" style="margin-top:-4px"></div>
     </div>${id?`<div class="ajuda" style="margin:-6px 0 10px">Para dividir este lançamento em parcelas, coloque o número de parcelas: ele vira a 1ª e as outras caem nos meses seguintes.</div>`:''}`}
     <label class="toggle"><input type="checkbox" name="pago" ${l.pago?'checked':''}> Já foi pago / recebido</label>
+    ${(()=>{ const gs=manutDoLanc(l), g0=gs[0]||{}; return `<div id="cxManutBox" style="${l.tipo==='entrada'?'display:none':''}">
+      <label class="toggle"><input type="checkbox" name="ehManut" ${gs.length?'checked':''} onchange="$('cxManut').style.display=this.checked?'':'none'"> É manutenção de caminhão <span class="muted" style="font-weight:400">(lança também na tela Manutenção)</span></label>
+      <div class="fg" id="cxManut" style="${gs.length?'':'display:none'}">
+        <label class="field"><span>Tipo de manutenção</span><select class="inp" name="mTipo">${TIPOS_GASTO.map(t=>`<option ${(g0.tipo||'Mecânica')===t?'selected':''}>${t}</option>`).join('')}</select></label>
+        <label class="field"><span>Oficina / fornecedor</span><input class="inp" name="mOfic" value="${esc(g0.oficina||'')}"></label>
+        <label class="field"><span>Km do caminhão</span><input class="inp num" name="mKm" inputmode="numeric" value="${g0.km||''}"></label>
+        <div class="field full ajuda" style="margin-top:-4px">Use o campo Caminhão acima (ou divida entre vários). Em lançamento parcelado, a manutenção entra uma vez só, com o valor total, na data da 1ª parcela.</div>
+      </div></div>`; })()}
     <div class="ajuda">Pode lançar contas de meses passados: o lançamento vai para o mês da data escolhida.${id?'':' Em lançamento parcelado, só as parcelas com data até hoje ficam marcadas como pagas.'}</div>
     ${campoAnexos(l.anexos)}`,
     extra:id?`<button type="button" class="btn danger" style="margin-right:auto" onclick="apagarCaixa('${id}')">${I.lixo}Apagar</button>`:'',
@@ -1677,12 +1714,15 @@ function formCaixa(id){
       if(nParc>1){
         if(ds.length){ toast('Lançamento parcelado não funciona junto com descontos. Tire os descontos ou lance sem parcelas.',true); return false; }
         const ps=parcelasDe(o, nParc, f.parcModo.value), gid=uid(), t=Date.now();
+        let primeiro=null;
         ps.forEach((x,k)=>{ const nova={...o, desc:`${o.desc} (${k+1}/${nParc})`, data:x.data, valor:x.valor, rateio:x.rateio, pago:o.pago&&x.data<=hoje(), anexos:k?[]:o.anexos, parcela:{grupo:gid, n:k+1, de:nParc}};
           const orig=id&&!k?cad.caixa.lancs.find(z=>z.id===id):null;
-          if(orig) Object.assign(orig,nova); else cad.caixa.lancs.push({...nova, id:uid()+k, criado:t+k}); });
+          if(orig){ Object.assign(orig,nova); if(!k) primeiro=orig; } else { const n={...nova, id:uid()+k, criado:t+k}; cad.caixa.lancs.push(n); if(!k) primeiro=n; } });
+        await sincManut(f, primeiro, r2(soma(ps,x=>x.valor)));
         salvar(); toast(`${nParc} parcelas lançadas, até ${br(ps[nParc-1].data)}`); return;
       }
-      if(id) Object.assign(cad.caixa.lancs.find(x=>x.id===id)||l,o); else cad.caixa.lancs.push({id:uid(), criado:Date.now(), ...o});
+      let alvo; if(id){ alvo=cad.caixa.lancs.find(x=>x.id===id)||l; Object.assign(alvo,o); } else { alvo={id:uid(), criado:Date.now(), ...o}; cad.caixa.lancs.push(alvo); }
+      if(!alvo.parcela) await sincManut(f, alvo, alvo.valor);
       salvar();
       if(!noMes(o.data,V.mes)){ V.mes=o.data.slice(0,7); toast('Lançado em '+mesNome(V.mes)); }
       else toast(id?'Lançamento atualizado':'Lançamento salvo');
@@ -1863,16 +1903,17 @@ function apagarCaixa(id){
     const prox=cad.caixa.lancs.filter(x=>x.parcela&&x.parcela.grupo===l.parcela.grupo&&x.parcela.n>=l.parcela.n);
     abrirModal({titulo:'Apagar parcela', desc:`${esc(l.desc)} · ${brl(l.valor)} em ${br(l.data)}.<br>É a parcela ${l.parcela.n} de ${l.parcela.de}.`, ok:'Apagar só esta', perigo:true,
       extra:prox.length>1?`<button type="button" class="btn danger" style="margin-right:auto" onclick="apagarParcelas('${id}')">Apagar esta e as ${prox.length-1} seguintes</button>`:'',
-      aoConfirmar:()=>{ apagarAnexosDe(l.anexos); cad.caixa.lancs=cad.caixa.lancs.filter(x=>x.id!==id); salvar(); toast('Parcela apagada'); }});
+      aoConfirmar:()=>{ apagarAnexosDe(l.anexos); soltarManut(new Set([id])); cad.caixa.lancs=cad.caixa.lancs.filter(x=>x.id!==id); salvar(); toast('Parcela apagada'); }});
     return;
   }
-  confirmar('Apagar este lançamento?', `${esc(l.desc)} · ${brl(l.valor)} em ${br(l.data)}.${(l.anexos||[]).length?' Os documentos anexados também serão apagados.':''}`, 'Apagar', ()=>{ apagarAnexosDe(l.anexos); cad.caixa.lancs=cad.caixa.lancs.filter(x=>x.id!==id); salvar(); toast('Lançamento apagado'); });
+  const gsM=manutDoLanc(l);
+  confirmar('Apagar este lançamento?', `${esc(l.desc)} · ${brl(l.valor)} em ${br(l.data)}.${(l.anexos||[]).length?' Os documentos anexados também serão apagados.':''}${gsM.length?' O gasto ligado na tela Manutenção também será apagado.':''}`, 'Apagar', ()=>{ gsM.forEach(g=>apagarDoc('manutencoes',g.id)); apagarAnexosDe(l.anexos); cad.caixa.lancs=cad.caixa.lancs.filter(x=>x.id!==id); salvar(); toast('Lançamento apagado'); });
 }
 function apagarParcelas(id){
   const l=cad.caixa.lancs.find(x=>x.id===id); if(!l||!l.parcela) return;
   const fora=cad.caixa.lancs.filter(x=>x.parcela&&x.parcela.grupo===l.parcela.grupo&&x.parcela.n>=l.parcela.n);
   fora.forEach(x=>apagarAnexosDe(x.anexos)); const ids=new Set(fora.map(x=>x.id));
-  cad.caixa.lancs=cad.caixa.lancs.filter(x=>!ids.has(x.id)); salvar(); fecharModal(); toast(fora.length+' parcelas apagadas');
+  soltarManut(ids); cad.caixa.lancs=cad.caixa.lancs.filter(x=>!ids.has(x.id)); salvar(); fecharModal(); toast(fora.length+' parcelas apagadas');
 }
 function copiarCaixa(){
   const de=V.mes, para=somaMes(de,1), ls=cad.caixa.lancs.filter(l=>noMes(l.data,de));
@@ -2170,15 +2211,25 @@ function formGasto(id){
       <label class="field full"><span>Descrição</span><input class="inp" name="desc" value="${esc(g.desc||'')}" placeholder="Ex.: troca de 2 pneus dianteiros"></label>
       <label class="field"><span>Oficina / fornecedor</span><input class="inp" name="oficina" value="${esc(g.oficina||'')}"></label>
       <label class="field"><span>Km do caminhão</span><input class="inp num" name="km" inputmode="numeric" value="${g.km||''}"></label>
-    </div>${g.fotoId?`<div class="anx">${I.foto}<span class="nm">Foto da nota (enviada antes)</span><button type="button" class="link" onclick="verFoto('${g.fotoId}')">Abrir</button></div>`:''}
+    </div>${(()=>{ const lc=g.caixaId&&cad.caixa.lancs.find(x=>x.id===g.caixaId); return lc
+      ?`<div class="ajuda" style="margin:2px 0 10px">${I.caixa||''} Também está no fluxo de caixa: <b>${esc(lc.desc)}</b>, ${br(lc.data)}${lc.parcela?` (parcela ${lc.parcela.n} de ${lc.parcela.de}; mudanças aqui não alteram as parcelas)`:'. Mudar a data ou o valor aqui muda lá também.'}</div>`
+      :`<label class="toggle"><input type="checkbox" name="noCaixa" ${id?'':'checked'} onchange="$('gPagoL').style.display=this.checked?'':'none'"> Lançar também no fluxo de caixa</label>
+        <label class="toggle" id="gPagoL" style="${id?'display:none':''}"><input type="checkbox" name="gPago" ${g.data<=hoje()?'checked':''}> Já foi pago</label>`; })()}${g.fotoId?`<div class="anx">${I.foto}<span class="nm">Foto da nota (enviada antes)</span><button type="button" class="link" onclick="verFoto('${g.fotoId}')">Abrir</button></div>`:''}
     ${campoAnexos(g.anexos)}`,
     aoConfirmar:async f=>{
       const o={...g, data:f.data.value, placa:fmtPlaca(f.placa.value), motoristaId:f.mot.value||'', tipo:f.tipo.value, valor:num(f.valor.value), desc:f.desc.value.trim(), oficina:f.oficina.value.trim(), km:int(f.km.value)};
       if(!o.data){ toast('Preencha a data.',true); return false; }
       if(o.valor<=0){ toast('Informe o valor.',true); return false; }
       try{ o.anexos=await salvarAnexos('manutencao'); }catch(e){ return false; }
-      if(!id) o.criado=Date.now();
-      await gravar('manutencoes',o); toast(id?'Gasto atualizado':'Gasto lançado');
+      if(!id){ o.criado=Date.now(); o.id=uid(); }
+      const lc=o.caixaId&&cad.caixa.lancs.find(x=>x.id===o.caixaId);
+      if(lc&&!lc.parcela&&(lc.manutIds||[]).length<=1){ lc.data=o.data; lc.valor=o.valor; if(o.placa) lc.vinc={...(lc.vinc||{}), placa:o.placa}; salvar(); }
+      else if(!lc&&f.noCaixa&&f.noCaixa.checked){
+        const novo={id:uid(), criado:Date.now(), tipo:'saida', desc:[o.tipo, o.placa, o.desc].filter(Boolean).join(' · '), data:o.data, valor:o.valor, pago:f.gPago.checked, ref:'',
+          vinc:o.placa||o.motoristaId?{...(o.placa?{placa:o.placa}:{}), ...(o.motoristaId?{motoristaId:o.motoristaId}:{})}:null, rateio:[], descontos:[], bruto:0, anexos:[], manutIds:[o.id]};
+        cad.caixa.lancs.push(novo); o.caixaId=novo.id; salvar();
+      }
+      await gravar('manutencoes',o); toast(id?'Gasto atualizado':(o.caixaId?'Gasto lançado (também no fluxo de caixa)':'Gasto lançado'));
     }});
 }
 async function lerFotoGasto(inp){
@@ -2190,7 +2241,11 @@ async function lerFotoGasto(inp){
 }
 function apagarGasto(id){
   const g=gastos.find(x=>x.id===id); if(!g) return;
-  confirmar('Apagar este gasto?', `${esc(g.tipo)} de ${brl(g.valor)} no ${esc(fmtPlaca(g.placa))} em ${br(g.data)}.`, 'Apagar', async()=>{ apagarAnexosDe(g.anexos); await apagarDoc('manutencoes',id); toast('Gasto apagado'); });
+  const lc=g.caixaId&&cad.caixa.lancs.find(x=>x.id===g.caixaId), soEle=lc&&!lc.parcela&&(lc.manutIds||[]).filter(i=>i!==id).length===0;
+  confirmar('Apagar este gasto?', `${esc(g.tipo)} de ${brl(g.valor)} no ${esc(fmtPlaca(g.placa))} em ${br(g.data)}.${soEle?' O lançamento ligado no fluxo de caixa também será apagado.':lc?' O lançamento no fluxo de caixa continua (apague lá se quiser).':''}`, 'Apagar', async()=>{
+    apagarAnexosDe(g.anexos); await apagarDoc('manutencoes',id);
+    if(lc){ if(soEle) cad.caixa.lancs=cad.caixa.lancs.filter(x=>x.id!==lc.id); else lc.manutIds=(lc.manutIds||[]).filter(i=>i!==id); salvar(); }
+    toast('Gasto apagado'); });
 }
 
 /* ============================ ANEXOS ============================
