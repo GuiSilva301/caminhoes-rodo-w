@@ -464,6 +464,7 @@ const I = {
   importar:'<svg class="i" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="14" rx="2"/><circle cx="12" cy="13" r="3.5"/><path d="M8 6l1.5-2h5L16 6"/></svg>',
   motoristas:'<svg class="i" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5"/><circle cx="17" cy="9" r="2.5"/><path d="M17 14.5c2.2.3 3.8 1.9 4.5 4.5"/></svg>',
   fechamento:'<svg class="i" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h3"/></svg>',
+  pasta:'<svg class="i" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>',
   manutencao:'<svg class="i" viewBox="0 0 24 24"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z"/></svg>',
   caminhoes:'<svg class="i" viewBox="0 0 24 24"><path d="M2 6h11v10H2zM13 9h4l4 4v3h-8z"/><circle cx="6" cy="18" r="2"/><circle cx="17" cy="18" r="2"/></svg>',
   caixa:'<svg class="i" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M16 12.5h2M3 10h18"/></svg>',
@@ -625,11 +626,12 @@ const PAGS = [
   {id:'relatorios', nome:'Relatórios', i:'relatorio'},
   {id:'desempenho', nome:'Desempenho', i:'desempenho'},
   {id:'manutencao', nome:'Manutenção', i:'manutencao'},
+  {id:'documentos', nome:'Documentos', i:'pasta'},
   {g:'Cadastros'},
   {id:'cadastros', nome:'Motoristas e caminhões', i:'caminhoes'},
   {id:'conta', nome:'Minha conta', i:'conta'}
 ];
-const MAIS_IDS=['caixa','relatorios','desempenho','motoristas','manutencao','cadastros','conta'];
+const MAIS_IDS=['caixa','relatorios','desempenho','motoristas','manutencao','documentos','cadastros','conta'];
 let pag='inicio';
 const V = { mes: mesAtual(), fMot:'', fPlaca:'', lMot:'', gPlaca:'', abertos:{} };
 function ir(p, opts){ pag=p; if(opts) Object.assign(V,opts); fecharMais(); history.replaceState(null,'','#'+p); window.scrollTo(0,0); render(); }
@@ -2166,6 +2168,67 @@ function docViagens(){
   const sub=[quem, placa, periodoTxt()].filter(Boolean).join(' · ');
   const arq=('viagens_'+tiraAc(quem).toLowerCase().replace(/[^a-z0-9]+/g,'_')+(placasFiltro().length?'_'+(placasFiltro().length===1?normPlaca(placa):tiraAc(placa).toLowerCase().replace(/[^a-z0-9]+/g,'_')):'')+'_'+(per?V.vDe+'_a_'+V.vAte:ym)).replace(/_+/g,'_').toLowerCase()+'.pdf';
   pdfTabelas({titulo:per?'Viagens do periodo':'Viagens do mes', sub, blocos:[resumo, lista]}, arq);
+}
+
+/* ========================== DOCUMENTOS ==========================
+   Arquivos guardados (atas, contratos, PDFs…). A lista fica em cad.documentos;
+   os arquivos vão para a coleção anexos, como os outros anexos do sistema.
+   ================================================================ */
+const PASTAS_DOC=['Atas de reunião','Contratos','Documentos dos caminhões','Notas e boletos','Outros'];
+const pastasDoc=()=>[...new Set([...PASTAS_DOC, ...(cad.documentos||[]).map(d=>d.pasta).filter(Boolean)])];
+R.documentos = () => {
+  const ds=(cad.documentos||[]).slice().sort((a,b)=>(b.data||'').localeCompare(a.data||'')||(b.criado||0)-(a.criado||0));
+  const ps=pastasDoc().filter(p=>ds.some(d=>d.pasta===p)), fp=V.dPasta&&ps.includes(V.dPasta)?V.dPasta:'';
+  const vis=fp?ds.filter(d=>d.pasta===fp):ds, nArq=soma(ds,d=>(d.anexos||[]).length);
+  const linha=d=>`<tr data-busca="${esc(tiraAc([d.titulo,d.pasta,d.obs,...(d.anexos||[]).map(a=>a.nome)].join(' ')).toLowerCase())}">
+    <td style="white-space:nowrap">${d.data?br(d.data):''}</td>
+    <td><b>${esc(d.titulo)}</b>${d.obs?`<div class="muted" style="font-size:13px">${esc(d.obs)}</div>`:''}
+      <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">${(d.anexos||[]).map(a=>`<button class="btn sm sec" onclick="abrirAnexo('${a.id}')" title="Abrir ${esc(a.nome)}">${I.clip}${esc(a.nome.length>34?a.nome.slice(0,31)+'…':a.nome)} <span class="muted" style="font-weight:400">${tamanho(a.tam)}</span></button>`).join('')||'<span class="muted" style="font-size:13px">sem arquivo</span>'}</div></td>
+    <td class="hide-m"><span class="tag t-mut">${esc(d.pasta||'Outros')}</span></td>
+    <td class="act"><button class="icon-btn" title="Editar" onclick="formDocumento('${d.id}')">${I.editar}</button><button class="icon-btn" title="Apagar" onclick="apagarDocumento('${d.id}')">${I.lixo}</button></td></tr>`;
+  return `
+  <div class="head"><div><h1>Documentos</h1><p>Atas de reunião, contratos, PDFs e outros arquivos guardados para consultar quando precisar.</p></div>
+    <div class="tools"><button class="btn" onclick="formDocumento()">${I.lancar}Guardar documento</button></div></div>
+  ${ds.length?`<div class="panel">
+    <div class="panel-h" style="flex-wrap:wrap;gap:10px"><div><h2>${fp?esc(fp):'Todos os documentos'}</h2><p class="sub">${ds.length} documento(s) · ${nArq} arquivo(s)</p></div>
+      <input class="inp" id="docBusca" style="max-width:260px" placeholder="Buscar pelo nome…" oninput="filtrarDocs(this.value)" aria-label="Buscar documento"></div>
+    <div class="seg" style="flex-wrap:wrap;margin-bottom:12px"><button class="${fp?'':'on'}" onclick="V.dPasta='';render()">Todas</button>${ps.map(p=>`<button class="${fp===p?'on':''}" onclick="V.dPasta=${esc(JSON.stringify(p))};render()">${esc(p)} (${ds.filter(d=>d.pasta===p).length})</button>`).join('')}</div>
+    <div class="tw"><table id="docTab"><thead><tr><th>Data</th><th>Documento</th><th class="hide-m">Pasta</th><th></th></tr></thead><tbody>${vis.map(linha).join('')}</tbody></table></div>
+    <div class="vazio" id="docNada" style="display:none">Nenhum documento com esse nome.</div></div>`
+  :`<div class="panel"><div class="vazio">Nenhum documento guardado ainda.<br><button class="btn" onclick="formDocumento()">Guardar o primeiro</button></div></div>`}`;
+};
+function filtrarDocs(q){
+  const t=tiraAc(q||'').toLowerCase().trim(); let n=0;
+  document.querySelectorAll('#docTab tbody tr').forEach(tr=>{ const ok=!t||tr.dataset.busca.includes(t); tr.style.display=ok?'':'none'; if(ok) n++; });
+  const v=$('docNada'); if(v) v.style.display=n?'none':'';
+}
+function formDocumento(id){
+  cad.documentos=cad.documentos||[];
+  const d=id?cad.documentos.find(x=>x.id===id):{data:hoje(), pasta:V.dPasta||'Atas de reunião', titulo:'', obs:''};
+  if(!d) return;
+  abrirModal({titulo:id?'Editar documento':'Guardar documento', larg:'600px',
+    corpo:`<div class="fg">
+      <label class="field full"><span>Nome</span><input class="inp" name="titulo" value="${esc(d.titulo)}" placeholder="Ex.: Ata da reunião de dezembro" required></label>
+      <label class="field"><span>Data</span><input class="inp" type="date" name="data" value="${esc(d.data||'')}"></label>
+      <label class="field"><span>Pasta</span><select class="inp" name="pasta" onchange="$('docNova').style.display=this.value==='__nova'?'':'none'">${pastasDoc().map(p=>`<option ${d.pasta===p?'selected':''}>${esc(p)}</option>`).join('')}<option value="__nova">+ Nova pasta…</option></select></label>
+      <label class="field full" id="docNova" style="display:none"><span>Nome da nova pasta</span><input class="inp" name="novaPasta" placeholder="Ex.: Seguros"></label>
+      <label class="field full"><span>Observação (opcional)</span><input class="inp" name="obs" value="${esc(d.obs||'')}"></label>
+    </div>${campoAnexos(d.anexos)}`,
+    aoConfirmar:async f=>{
+      const pasta=f.pasta.value==='__nova'?f.novaPasta.value.trim():f.pasta.value;
+      const o={...d, titulo:f.titulo.value.trim(), data:f.data.value, pasta:pasta||'Outros', obs:f.obs.value.trim()};
+      if(!o.titulo){ toast('Dê um nome ao documento.',true); return false; }
+      if(!ANX.lista.length&&!ANX.novos.length&&!ANX.lendo){ toast('Anexe pelo menos um arquivo.',true); return false; }
+      try{ o.anexos=await salvarAnexos('documento'); }catch(e){ return false; }
+      if(id) Object.assign(cad.documentos.find(x=>x.id===id),o); else cad.documentos.push({...o, id:uid(), criado:Date.now()});
+      V.dPasta=''; salvar(); toast(id?'Documento atualizado':'Documento guardado');
+    }});
+  desenharAnexos();
+}
+function apagarDocumento(id){
+  const d=(cad.documentos||[]).find(x=>x.id===id); if(!d) return;
+  confirmar('Apagar este documento?', `${esc(d.titulo)}${(d.anexos||[]).length?` e ${(d.anexos||[]).length} arquivo(s) guardado(s)`:''}. Não dá para desfazer.`, 'Apagar', ()=>{
+    apagarAnexosDe(d.anexos); cad.documentos=cad.documentos.filter(x=>x.id!==id); salvar(); toast('Documento apagado'); });
 }
 
 R.manutencao = () => {
