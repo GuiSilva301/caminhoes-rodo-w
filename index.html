@@ -1723,7 +1723,11 @@ function sugerirCat(desc){
     [/salari|13o|13º|ferias|comiss|vale|acerto|rescis|inss|fgts|motorista/,'Motoristas'],[/imposto|ipva|darf|das\b|licenc|taxa|multa|antt|detran|iss|icms/,'Impostos e taxas'],
     [/seguro/,'Seguro'],[/parcela|financ|consorcio|emprestim|leasing|boleto (do )?caminh/,'Financiamento e parcelas'],[/pedagio|sem parar|diaria|hotel|refeic|alimenta/,'Pedágio e viagem'],
     [/contador|contabil|escritor|internet|telefone|aluguel|energia|agua\b|sistema/,'Escritório e administração'],[/pro-labore|pro labore|retirada|socio/,'Retiradas dos sócios']];
-  const x=R_.find(([re])=>re.test(d)); return x?x[1]:'';
+  const x=R_.find(([re])=>re.test(d)); if(x) return x[1];
+  if(/honorar|despachante/.test(d)) return 'Escritório e administração';
+  if(/tacograf|lavar|lavag|vazamento|termostato|ignicao|geladeira/.test(d)) return 'Manutenção';
+  if(/toxicolog|exame|uniforme/.test(d)||cad.motoristas.some(m=>!ehPL(m)&&new RegExp('\\b'+tiraAc(m.nome).toLowerCase().split(' ')[0]+'\\b').test(d))) return 'Motoristas';
+  return '';
 }
 function formCatsCaixa(){
   const ls=cad.caixa.lancs.filter(l=>l.tipo!=='entrada'&&!catDe(l)).sort((a,b)=>a.data.localeCompare(b.data));
