@@ -1284,8 +1284,8 @@ R.motoristas = () => {
       <td class="act"><button class="icon-btn" title="Editar" onclick="formLanc('${l.id}')">${I.editar}</button><button class="icon-btn" title="Apagar" onclick="apagarLanc('${l.id}')">${I.lixo}</button></td></tr>`; }).join('')}
     </tbody></table></div>`:`<div class="vazio">Nada lançado em ${mesNome(ym)}${V.lMot?' para esse motorista':''}.<br><button class="btn" onclick="formLanc()">Novo lançamento</button></div>`}</div>`;
 };
-function formLanc(id, tipoPadrao, motPadrao, descPadrao){
-  const l=id?cad.lancs.find(x=>x.id===id):{tipo:tipoPadrao||'vale', data:noMes(hoje(),V.mes)?hoje():V.mes+'-01', motoristaId:motPadrao||V.lMot||'', desc:descPadrao||''};
+function formLanc(id, tipoPadrao, motPadrao, descPadrao, valorPadrao){
+  const l=id?cad.lancs.find(x=>x.id===id):{tipo:tipoPadrao||'vale', data:noMes(hoje(),V.mes)?hoje():V.mes+'-01', motoristaId:motPadrao||V.lMot||'', desc:descPadrao||'', valor:valorPadrao||0};
   if(!l) return;
   if(!cad.motoristas.length){ toast('Cadastre um motorista primeiro.',true); return; }
   abrirModal({titulo:id?'Editar lançamento':'Novo lançamento',
@@ -1355,6 +1355,29 @@ R.fechamento = () => {
   </div>
   ${rs.length?rs.map(r=>cartaoHolerite(r)).join(''):`<div class="panel"><div class="vazio">Nenhum motorista ativo.</div></div>`}`;
 };
+/* Comissão pelo km (calculada para conferir): cada motorista pode ter uma regra de R$/km no toco e no truck,
+   valendo a partir de um mês. O fixo é o mínimo: recebe o maior entre o fixo e km × valor; a comissão é o que passa do fixo.
+   Não muda o holerite sozinho: só mostra a conta e deixa lançar a comissão com um toque. */
+function regraKmDe(m, ym){ return (m.regraKm||[]).filter(x=>!x.desde||x.desde<=ym).sort((a,b)=>(a.desde||'').localeCompare(b.desde||'')).pop()||null; }
+function comissaoKm(m, ym, r){
+  const g=regraKmDe(m,ym); if(!g) return null;
+  const vs=viagens.filter(v=>v.motoristaId===m.id&&noMes(v.data,ym)), ex=v=>eixoDe(v.placa)||(num(v.carga)>12000?'truck':'toco');
+  const kmToco=soma(vs.filter(v=>ex(v)!=='truck'),v=>num(v.km)), kmTruck=soma(vs.filter(v=>ex(v)==='truck'),v=>num(v.km));
+  const pelKm=r2(kmToco*num(g.toco)+kmTruck*num(g.truck)), fixo=r?r.fixo:num(m.fixo), com=r2(Math.max(0,pelKm-fixo));
+  return {g, kmToco, kmTruck, pelKm, fixo, com, lancada:r?r2(r.totComissoes):0};
+}
+function blocoComKm(r){
+  const c=comissaoKm(r.m, V.mes, r); if(!c) return '';
+  const lnk=(a,b,cls)=>`<div class="ln"><span>${a}</span><span class="money ${cls||''}">${b}</span></div>`, dif=r2(c.lancada-c.com);
+  return `<div class="bloco-t" style="margin-top:14px">Comissão pelo km (para conferir)</div>
+    ${c.kmToco?lnk(`${inteiro(c.kmToco)} km no toco × ${brl(c.g.toco)}`,brl(r2(c.kmToco*c.g.toco))):''}
+    ${c.kmTruck?lnk(`${inteiro(c.kmTruck)} km no truck × ${brl(c.g.truck)}`,brl(r2(c.kmTruck*c.g.truck))):''}
+    ${lnk('<b>Total pelo km</b>',`<b>${brl(c.pelKm)}</b>`)}
+    ${lnk('Fixo (mínimo)',brl(c.fixo))}
+    ${lnk('<b>Comissão calculada</b> <span class="muted">(o que passa do fixo)</span>',`<b>${brl(c.com)}</b>`,'pos')}
+    ${lnk('Comissão lançada no holerite',brl(c.lancada))}
+    ${Math.abs(dif)>=0.01?`<div class="aviso info" style="margin:8px 0 0"><div><b>${dif<0?'Falta '+brl(-dif):'Lançado '+brl(dif)+' a mais'}</b>${c.lancada?'A comissão lançada é diferente da calculada pelo km.':'Nenhuma comissão lançada neste mês.'}${c.com>0&&!c.lancada?` <button class="link" onclick="formLanc(null,'comissao','${r.m.id}','Comissão por km (${refTxt(V.mes)})',${c.com})">Lançar ${brl(c.com)}</button>`:''}</div></div>`:`<div class="ajuda" style="margin-top:6px">A comissão lançada bate com a calculada pelo km.</div>`}`;
+}
 function cartaoHolerite(r){
   const id=r.m.id, ab=V.abertos[id];
   const ln=(a,b,cls)=>`<div class="ln"><span>${a}</span><span class="money ${cls||''}">${b}</span></div>`;
@@ -1376,6 +1399,7 @@ function cartaoHolerite(r){
       ${!r.vales.length&&!r.faltas.length&&!r.descontos.length?'<div class="muted" style="padding:7px 0">Nenhum desconto no mês.</div>':`<div class="ln subtot"><span>Total de descontos</span><span class="money neg">−${brl(r.totDesc)}</span></div>`}
       <div class="ln tot"><span>Salário líquido</span><span class="money">${brl(r.liquido)}</span></div>
       ${r.folgas.length?`<div class="ajuda" style="margin-top:10px">Folgas no mês (não descontam): ${r.folgas.map(l=>brCurto(l.data)).join(', ')}.</div>`:''}
+      ${blocoComKm(r)}
     </div><div class="ajustes">
       <div class="bloco-t">Lançar para ${esc(r.m.nome.split(' ')[0])}</div>
       <div class="tools" style="margin-top:8px">
@@ -2670,7 +2694,7 @@ function copiarPix(id){
 }
 function formMot(id){
   const m=id?cad.motoristas.find(x=>x.id===id):{nome:'',fixo:0,ativo:true};
-  BEN=JSON.parse(JSON.stringify(m.beneficios||[]));
+  BEN=JSON.parse(JSON.stringify(m.beneficios||[])); RK=JSON.parse(JSON.stringify(m.regraKm||[]));
   abrirModal({titulo:id?'Editar motorista':'Novo motorista', larg:'640px',
     corpo:`<div class="fg"><label class="field"><span>Nome</span><input class="inp" name="nome" value="${esc(m.nome)}" required></label>
     <label class="field"><span>Tipo</span><select class="inp" name="remun" onchange="this.form.querySelector('[data-fixo]').textContent=this.value==='prolabore'?'Pró-labore mensal (R$, opcional)':'Salário fixo mensal (R$)'"><option value="salario" ${!ehPL(m)?'selected':''}>Motorista (salário)</option><option value="prolabore" ${ehPL(m)?'selected':''}>Sócio / dono (pró-labore)</option></select></label>
@@ -2680,6 +2704,10 @@ function formMot(id){
     <label class="field full"><span>Chave Pix para pagamento (opcional)</span><input class="inp" name="pix" value="${esc(m.pix||'')}" placeholder="CPF, celular, e-mail ou chave aleatória" autocomplete="off"></label>
     <label class="field full"><span>Observação (opcional)</span><textarea class="inp" name="obs" rows="2" placeholder="Ex.: Pix no nome da esposa, Banco do Brasil">${esc(m.obs||'')}</textarea></label></div>
     <div class="ajuda">No mês da admissão ou do desligamento o salário fixo sai proporcional aos dias. Depois do desligamento o motorista some das listas e do fluxo de caixa; o histórico continua guardado. Para cancelar um desligamento, apague a data.</div>
+    <div class="bloco-t" style="margin-top:20px">Comissão por km (se tiver)</div>
+    <div class="ajuda" style="margin-top:0">R$ por km no toco e no truck, a partir do mês escolhido. O fixo é o mínimo: o motorista recebe o maior entre o fixo e km × valor. Aparece no Fechamento para conferir; não muda o holerite sozinho.</div>
+    <div id="rkList"></div>
+    <button type="button" class="btn sm sec" style="margin-top:10px" onclick="RK.push({desde:V.mes,toco:'',truck:''});desenharRK()">${I.lancar}Adicionar regra de comissão por km</button>
     <div class="bloco-t" style="margin-top:20px">Benefícios e descontos de todo mês (se tiver)</div>
     <div class="ajuda" style="margin-top:0">Vale transporte, vale refeição, cesta básica… Entram sozinhos no fechamento a partir do mês escolhido. Deixe o “até” vazio se não tiver fim.</div>
     <div id="benList"></div>
@@ -2693,10 +2721,19 @@ function formMot(id){
       if(bens.some(b=>b.ate&&b.desde&&b.ate<b.desde)){ toast('O mês “até” não pode ser antes do “a partir de”.',true); return false; }
       if(f.adm.value&&f.des.value&&f.des.value<f.adm.value){ toast('O desligamento não pode ser antes da admissão.',true); return false; }
       let anexos; try{ anexos=await salvarAnexos('motorista'); }catch(e){ return false; }
-      const o={nome, remun:f.remun.value, anexos, pix:f.pix.value.trim(), obs:f.obs.value.trim(), fixo:num(f.fixo.value), ativo:f.ativo.checked, admissao:f.adm.value, desligamento:f.des.value, beneficios:bens.map(b=>({id:b.id,desc:b.desc.trim(),valor:num(b.valor),tipo:b.tipo,desde:b.desde||'',ate:b.ate||''}))};
+      const rk=RK.filter(x=>num(x.toco)>0||num(x.truck)>0).map(x=>({desde:x.desde||'', toco:num(x.toco), truck:num(x.truck)}));
+      const o={nome, regraKm:rk, remun:f.remun.value, anexos, pix:f.pix.value.trim(), obs:f.obs.value.trim(), fixo:num(f.fixo.value), ativo:f.ativo.checked, admissao:f.adm.value, desligamento:f.des.value, beneficios:bens.map(b=>({id:b.id,desc:b.desc.trim(),valor:num(b.valor),tipo:b.tipo,desde:b.desde||'',ate:b.ate||''}))};
       if(id) Object.assign(cad.motoristas.find(x=>x.id===id)||m,o); else cad.motoristas.push({id:uid(),...o});
       salvar(); toast('Motorista salvo'); }});
-  desenharBen();
+  desenharBen(); desenharRK();
+}
+let RK=[];
+function desenharRK(){
+  const el=$('rkList'); if(!el) return;
+  el.innerHTML=RK.length?RK.map((x,i)=>`<div class="benrow" style="grid-template-columns:1fr 1fr 1fr auto"><label><span>A partir de (mês das viagens)</span><input class="inp" type="month" value="${x.desde||''}" onchange="RK[${i}].desde=this.value"></label>
+    <label><span>R$/km no toco</span><input class="inp num" inputmode="decimal" value="${x.toco===''?'':fmtInp(x.toco)}" oninput="RK[${i}].toco=this.value"></label>
+    <label><span>R$/km no truck</span><input class="inp num" inputmode="decimal" value="${x.truck===''?'':fmtInp(x.truck)}" oninput="RK[${i}].truck=this.value"></label>
+    <button type="button" class="icon-btn" title="Remover" onclick="RK.splice(${i},1);desenharRK()">${I.lixo}</button></div>`).join(''):'<div class="muted" style="font-size:13px;margin-top:8px">Nenhuma.</div>';
 }
 function desenharBen(){
   const el=$('benList'); if(!el) return;
