@@ -31,6 +31,11 @@ button,input,select,textarea{font:inherit;color:inherit}
 .fr-det>td{background:var(--paper);padding:14px 16px}.fr-grid{display:grid;grid-template-columns:1fr 1fr;gap:22px}
 @media (max-width:700px){ .fr-grid{grid-template-columns:1fr} }
 .abas-g{margin-bottom:18px;flex-wrap:wrap}.abas-g button{font-size:14px}
+.cx-sel{margin-left:4px;vertical-align:middle;width:16px;height:16px;cursor:pointer}
+@media (max-width:700px){ .cxtab .dh{width:40px} .cxtab .dh .alca svg{width:14px;height:14px} .cx-sel{margin-left:1px} .cxtab td,.cxtab th{padding-left:6px;padding-right:6px} }
+.cx-soma{position:sticky;bottom:12px;z-index:20;display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:var(--ink);color:#fff;padding:10px 16px;border-radius:12px;box-shadow:0 6px 20px rgba(0,0,0,.2);margin:8px 0}
+.cx-soma .btn{background:#fff}
+@media (max-width:900px){ .cx-soma{bottom:84px} }
 .cx-sec{margin-top:6px}.cx-sec h3{font-size:15px;margin:10px 0 8px;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}.cx-sec h3 .muted{font-size:13px;font-weight:500}
 .cx-pagos{margin-top:22px;padding-top:14px;border-top:2px solid var(--line)}.cx-pagos tbody tr[data-id]{opacity:.75}
 .cx-barra{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px}.cx-barra .inp{flex:1;min-width:200px;max-width:360px}
@@ -211,7 +216,7 @@ td.act{text-align:right;white-space:nowrap}
 .rateio{display:grid;grid-template-columns:1fr 130px 32px;gap:8px;align-items:center;margin-top:6px}
 .descl{display:grid;grid-template-columns:1.5fr 1fr 120px 32px;gap:8px;align-items:center;margin-top:6px}
 @media(max-width:640px){.descl{grid-template-columns:1fr 110px 32px}.descl .dsel{grid-column:1/2;grid-row:2}}
-.cxtab .dh{width:30px;padding-left:4px!important;padding-right:0!important}
+.cxtab .dh{width:54px;white-space:nowrap;padding-left:4px!important;padding-right:0!important}
 .alca{display:inline-flex;align-items:center;justify-content:center;width:28px;height:32px;border-radius:6px;color:var(--ink3);cursor:grab;touch-action:none;user-select:none}
 .alca:hover{background:var(--paper);color:var(--ink)}
 .alca .i{width:18px;height:18px}
@@ -682,6 +687,7 @@ function render(){
   document.querySelectorAll('[data-meio]').forEach(x=>x.indeterminate=true);
   marcarValores();
   if(pag==='caixa'&&V.cxBusca) filtrarCaixa();
+  if(pag==='caixa') somaSelCx();
   if(pag==='desempenho') setTimeout(desenharDesempenho,0); else if(Object.keys(GRAF).length) desenharDesempenho();
 }
 function sheet(itens){ $('maisSheet').innerHTML=itens.map(([fn,ic,n])=>`<button onclick="fecharMais();${fn}">${I[ic]}${n}</button>`).join(''); $('mais').classList.add('on'); }
@@ -1369,6 +1375,9 @@ function comissaoKm(m, ym, r){
 function blocoComKm(r){
   const c=comissaoKm(r.m, V.mes, r); if(!c) return '';
   const lnk=(a,b,cls)=>`<div class="ln"><span>${a}</span><span class="money ${cls||''}">${b}</span></div>`, dif=r2(c.lancada-c.com);
+  const k=r.m.id+'|'+V.mes, cf=(cad.conferidos||{})[k];
+  if(cf&&!V.abrirConf?.[k]){ const mudou=r2(cf.com)!==c.com||r2(cf.lancada)!==c.lancada;
+    return `<div class="ln conf-ok" style="margin-top:14px"><span>${mudou?'<span class="tag t-warn">mudou depois de conferido</span>':'<span class="tag t-ok">✓ conferido</span>'} Comissão <span class="muted" style="font-size:12px">(${br(cf.em.slice(0,10))}${Math.abs(dif)>=0.01?` · pelo km daria ${brl(c.com)}`:''})</span></span><span><b class="money">${brl(c.lancada)}</b> <button class="link" style="font-size:12px;margin-left:6px" onclick="V.abrirConf=V.abrirConf||{};V.abrirConf['${k}']=true;render()">ver conta</button></span></div>`; }
   return `<div class="bloco-t" style="margin-top:14px">Comissão pelo km (para conferir)</div>
     ${c.kmToco?lnk(`${inteiro(c.kmToco)} km no toco × ${brl(c.g.toco)}`,brl(r2(c.kmToco*c.g.toco))):''}
     ${c.kmTruck?lnk(`${inteiro(c.kmTruck)} km no truck × ${brl(c.g.truck)}`,brl(r2(c.kmTruck*c.g.truck))):''}
@@ -1376,8 +1385,15 @@ function blocoComKm(r){
     ${lnk('Fixo (mínimo)',brl(c.fixo))}
     ${lnk('<b>Comissão calculada</b> <span class="muted">(o que passa do fixo)</span>',`<b>${brl(c.com)}</b>`,'pos')}
     ${lnk('Comissão lançada no holerite',brl(c.lancada))}
-    ${Math.abs(dif)>=0.01?`<div class="aviso info" style="margin:8px 0 0"><div><b>${dif<0?'Falta '+brl(-dif):'Lançado '+brl(dif)+' a mais'}</b>${c.lancada?'A comissão lançada é diferente da calculada pelo km.':'Nenhuma comissão lançada neste mês.'}${c.com>0&&!c.lancada?` <button class="link" onclick="formLanc(null,'comissao','${r.m.id}','Comissão por km (${refTxt(V.mes)})',${c.com})">Lançar ${brl(c.com)}</button>`:''}</div></div>`:`<div class="ajuda" style="margin-top:6px">A comissão lançada bate com a calculada pelo km.</div>`}`;
+    ${Math.abs(dif)>=0.01?`<div class="aviso info" style="margin:8px 0 0"><div><b>${dif<0?'Falta '+brl(-dif):'Lançado '+brl(dif)+' a mais'}</b>${c.lancada?'A comissão lançada é diferente da calculada pelo km.':'Nenhuma comissão lançada neste mês.'}${c.com>0&&!c.lancada?` <button class="link" onclick="formLanc(null,'comissao','${r.m.id}','Comissão por km (${refTxt(V.mes)})',${c.com})">Lançar ${brl(c.com)}</button>`:''}</div></div>`:`<div class="ajuda" style="margin-top:6px">A comissão lançada bate com a calculada pelo km.</div>`}
+    <div class="tools" style="margin-top:10px">${cf?`<button class="btn sm sec" onclick="desconferir('${k}')">Tirar o conferido</button><button class="btn sm sec" onclick="V.abrirConf['${k}']=false;render()">Fechar</button>`:`<button class="btn sm" onclick="conferirCom('${r.m.id}')">${I.ok||''}Conferido</button>`}</div>`;
 }
+function conferirCom(mid){
+  const m=cad.motoristas.find(x=>x.id===mid), r=calcMes(mid,V.mes), c=comissaoKm(m,V.mes,r); if(!c) return;
+  cad.conferidos=cad.conferidos||{}; cad.conferidos[mid+'|'+V.mes]={em:new Date().toISOString(), com:c.com, lancada:c.lancada};
+  if(V.abrirConf) delete V.abrirConf[mid+'|'+V.mes]; salvar(); render(); toast('Comissão marcada como conferida');
+}
+function desconferir(k){ if(cad.conferidos) delete cad.conferidos[k]; if(V.abrirConf) delete V.abrirConf[k]; salvar(); render(); toast('Conferência desfeita'); }
 function cartaoHolerite(r){
   const id=r.m.id, ab=V.abertos[id];
   const ln=(a,b,cls)=>`<div class="ln"><span>${a}</span><span class="money ${cls||''}">${b}</span></div>`;
@@ -1607,8 +1623,19 @@ function filtrarCaixa(){
   document.querySelectorAll('.cxtab tr.cx-ini').forEach(ini=>ini.style.display=q?'none':'');
   const v=$('cxNada'); if(v) v.style.display=q&&!n?'':'none';
 }
+/* Seleção para somar contas no caixa */
+const CXSEL=new Set();
+function selCx(id,on){ if(on) CXSEL.add(id); else CXSEL.delete(id); somaSelCx(); }
+function somaSelCx(){
+  const el=$('cxSoma'); if(!el) return;
+  const ls=caixaMes(V.mes).linhas.filter(l=>CXSEL.has(l.id));
+  if(!ls.length){ el.style.display='none'; return; }
+  const sai=r2(soma(ls.filter(l=>l.tipo!=='entrada'),l=>num(l.valor))), ent=r2(soma(ls.filter(l=>l.tipo==='entrada'),l=>num(l.valor)));
+  el.style.display=''; el.innerHTML=`<span><b>${ls.length}</b> selecionada(s)</span><span>${sai?`a pagar <b class="money">${brl(sai)}</b>`:''}${sai&&ent?' · ':''}${ent?`a receber <b class="money">${brl(ent)}</b>`:''}${sai&&ent?` · saldo <b class="money">${brl(r2(ent-sai))}</b>`:''}</span><button class="btn sm sec" onclick="CXSEL.clear();render()">Limpar</button>`;
+  marcarValores();
+}
 function linhaCx(l,sd,hj){ const hojeP=!l.pago&&l.tipo!=='entrada'&&l.data===hj, venc=!l.pago&&l.tipo!=='entrada'&&l.data<hj;
-  return `<tr data-id="${esc(l.id)}" data-dia="${l.data}" data-busca="${esc(tiraAc(l.desc+' '+catDe(l)+' '+(vincDe(l).motoristaId?mot(vincDe(l).motoristaId).nome:'')+' '+(vincDe(l).placa||'')).toLowerCase())}" data-valor="${Math.round(num(l.valor)*100)}" class="${hojeP?'cx-hoje':venc?'cx-venc':''}"><td class="dh"><span class="alca" title="Arraste para mudar a ordem" onpointerdown="arrastarCaixa(event)">${I.alca}</span></td><td>${brCurto(l.data)}${hojeP?'<div class="hide-m"><span class="tag t-warn">pagar hoje</span></div>':venc?'<div class="hide-m"><span class="tag t-bad">vencido</span></div>':''}</td><td style="cursor:pointer" onclick="${l.auto?`abrirAuto('${l.id}')`:`formCaixa('${l.id}')`}">${esc(l.desc)}${vincTags(l)}${catDe(l)&&!l.auto?` <span class="tag t-mut">${esc(catDe(l))}</span>`:''}${l.ref&&!l.auto?` <span class="tag t-mut">ref. ${refTxt(l.ref)}</span>`:''}${clipBtn(l.anexos)}${l.auto?` <span class="tag t-acc">${l.auto==='vale'?'dos vales':l.auto==='comissao'?'comissão':'do fechamento'}</span>`:''}${l.ajustado?` <span class="tag t-warn" title="Holerite: ${brl(l.valorHolerite)}">ajustado no caixa</span>`:''}${l.pago?` <span class="tag t-ok nc">${l.tipo==='entrada'?'recebido':'pago'}</span>`:''}${l.obsAjuste?`<div class="muted" style="font-size:12px">${esc(l.obsAjuste)}</div>`:''}<div class="mob money ${l.tipo==='entrada'?'pos':'neg'}" style="font-size:13px">${l.tipo==='entrada'?'+':'−'}${brl(l.valor)}</div></td>
+  return `<tr data-id="${esc(l.id)}" data-dia="${l.data}" data-busca="${esc(tiraAc(l.desc+' '+catDe(l)+' '+(vincDe(l).motoristaId?mot(vincDe(l).motoristaId).nome:'')+' '+(vincDe(l).placa||'')).toLowerCase())}" data-valor="${Math.round(num(l.valor)*100)}" class="${hojeP?'cx-hoje':venc?'cx-venc':''}"><td class="dh"><span class="alca" title="Arraste para mudar a ordem" onpointerdown="arrastarCaixa(event)">${I.alca}</span><input type="checkbox" class="cx-sel" title="Selecionar para somar" ${CXSEL.has(l.id)?'checked':''} onchange="selCx('${esc(l.id)}',this.checked)" aria-label="Selecionar para somar"></td><td>${brCurto(l.data)}${hojeP?'<div class="hide-m"><span class="tag t-warn">pagar hoje</span></div>':venc?'<div class="hide-m"><span class="tag t-bad">vencido</span></div>':''}</td><td style="cursor:pointer" onclick="${l.auto?`abrirAuto('${l.id}')`:`formCaixa('${l.id}')`}">${esc(l.desc)}${vincTags(l)}${catDe(l)&&!l.auto?` <span class="tag t-mut">${esc(catDe(l))}</span>`:''}${l.ref&&!l.auto?` <span class="tag t-mut">ref. ${refTxt(l.ref)}</span>`:''}${clipBtn(l.anexos)}${l.auto?` <span class="tag t-acc">${l.auto==='vale'?'dos vales':l.auto==='comissao'?'comissão':'do fechamento'}</span>`:''}${l.ajustado?` <span class="tag t-warn" title="Holerite: ${brl(l.valorHolerite)}">ajustado no caixa</span>`:''}${l.pago?` <span class="tag t-ok nc">${l.tipo==='entrada'?'recebido':'pago'}</span>`:''}${l.obsAjuste?`<div class="muted" style="font-size:12px">${esc(l.obsAjuste)}</div>`:''}<div class="mob money ${l.tipo==='entrada'?'pos':'neg'}" style="font-size:13px">${l.tipo==='entrada'?'+':'−'}${brl(l.valor)}</div></td>
       <td class="n money hide-m ${l.tipo==='entrada'?'pos':'neg'}">${l.tipo==='entrada'?'+':'−'}${brl(l.valor)}</td>
       <td class="n money ${sd<0?'neg':''}"><b>${brl(sd)}</b></td>
       <td class="hide-m"><label style="display:inline-flex;gap:6px;align-items:center;cursor:pointer;font-size:13px"><input type="checkbox" class="chk" ${l.pago?'checked':''} onchange="marcarPago('${l.id}',this.checked)">${l.tipo==='entrada'?'recebido':'pago'}</label></td>
@@ -1641,6 +1668,7 @@ R.caixa = () => {
   <div class="panel">${c.linhas.length?`<div class="cx-barra"><input class="inp" id="cxBusca" type="search" placeholder="Pesquisar por nome ou valor…" value="${esc(V.cxBusca||'')}" oninput="V.cxBusca=this.value;filtrarCaixa()" aria-label="Pesquisar no fluxo de caixa">
       <div class="seg" role="group" aria-label="Ordem"><button class="${cxDesc()?'':'on'}" onclick="ordemCaixa(false)" title="Do dia 1 para o fim do mês">Dia 1 → 31 ↓</button><button class="${cxDesc()?'on':''}" onclick="ordemCaixa(true)" title="Do fim do mês para o dia 1">Dia 31 → 1 ↑</button></div></div>
     <div class="vazio" id="cxNada" style="display:none">Nada encontrado com essa pesquisa.</div>
+    <div class="ajuda" style="margin:-4px 0 8px">Marque a caixinha ao lado do ≡ para somar várias contas.</div>
     ${(()=>{ const hj=hoje(), cab=t=>`<thead><tr><th class="dh"></th><th>Dia</th><th>Descrição</th><th class="n hide-m">Valor</th><th class="n">${t}</th><th class="hide-m">Pago</th><th class="hide-m"></th></tr></thead>`;
       const ord=a=>cxDesc()?a.slice().reverse():a;
       const pend=c.linhas.filter(l=>!l.pago), pagos=c.linhas.filter(l=>l.pago);
@@ -1652,7 +1680,8 @@ R.caixa = () => {
       return `<div class="cx-sec"><h3>A pagar e a receber <span class="muted">${pend.length} · sai ${brl(c.aPagar)}${c.aReceber?' · entra '+brl(c.aReceber):''}</span></h3>
         ${pend.length?`<div class="tw"><table class="cxtab">${cab('Vou ter')}<tbody id="cxBody">${corpo(iniP,rp)}</tbody></table></div>`:'<div class="muted" style="padding:8px 0">Nada pendente neste mês.</div>'}</div>
       <div class="cx-sec cx-pagos"><h3>Já pago e recebido <span class="muted">${pagos.length} · saiu ${brl(r2(c.sai-c.aPagar))} · entrou ${brl(r2(c.ent-c.aReceber))}</span></h3>
-        ${pagos.length?`<div class="tw"><table class="cxtab">${cab('Saldo')}<tbody id="cxBodyPg">${corpo(iniR,rr)}</tbody></table></div>`:'<div class="muted" style="padding:8px 0">Nada pago ainda neste mês.</div>'}</div>`; })()}
+        ${pagos.length?`<div class="tw"><table class="cxtab">${cab('Saldo')}<tbody id="cxBodyPg">${corpo(iniR,rr)}</tbody></table></div>`:'<div class="muted" style="padding:8px 0">Nada pago ainda neste mês.</div>'}</div>
+      <div class="cx-soma" id="cxSoma" style="display:none"></div>`; })()}
     <div class="ajuda mob">Toque na descrição para editar, marcar como pago ou apagar (inclusive os automáticos).</div>`
     :`<div class="vazio">Nenhum lançamento em ${mesNome(ym)}.<br><button class="btn" onclick="formCaixa()">Lançar uma conta a pagar ou a receber</button></div>`}
   </div>
