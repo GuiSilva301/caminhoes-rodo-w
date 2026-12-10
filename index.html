@@ -2224,7 +2224,7 @@ function salCart(m,data){
 }
 const fatorPct=p=>String(p)==='1/3'?1/3:num(p)/100;
 const pctTxt=p=>String(p)==='1/3'?'1/3':dec(num(p))+'%';
-/* arredonda no centavo, meio centavo para cima (2.357,21 × 6 ÷ 12 = 1.178,605 → 1.178,61) */
+/* arredonda no centavo, meio centavo para cima (ex.: 100,005 → 100,01), sem o erro de conta do computador */
 const r2c=v=>Math.round(v*100+(v>=0?1e-6:-1e-6))/100;
 function calcItem(it){
   if(it.tipo==='outro') return r2(num(it.valor));
