@@ -22,6 +22,20 @@
 html,body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.5 "Manrope",system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
 button,input,select,textarea{font:inherit;color:inherit}
 :focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.ace-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(440px,1fr));gap:14px}
+.ace-card .topo{display:flex;gap:12px;align-items:center}.ace-card .topo .nome{flex:1;display:flex;flex-direction:column;min-width:0}
+.ace-card .ln,#modal .ln{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px dashed var(--line);align-items:center}
+.ace-cols{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:12px}
+.ace-man{font-size:11.5px;color:var(--amber);grid-column:1/-1;margin-top:-2px}
+.ace-its{display:flex;flex-direction:column;gap:8px;margin:6px 0}
+.ace-item{display:grid;grid-template-columns:1.4fr 1.1fr 1.1fr .55fr 1fr .8fr 1fr auto;gap:8px;align-items:end;padding:10px;border:1px solid var(--line);border-radius:10px}
+.ace-item label{display:flex;flex-direction:column;gap:3px;min-width:0}.ace-item label>span{font-size:11.5px;font-weight:600;color:var(--ink3)}
+.ace-item .inp{min-width:0;width:100%}.ace-item .c-desc{grid-column:1/-1}.ace-item .c-x{align-self:center}
+.ace-parc{grid-template-columns:auto 1fr 1fr 2fr auto}.ace-parc .c-n{align-self:center}
+.ace-tot{max-width:380px;margin-left:auto}
+@media (max-width:700px){ .ace-grid{grid-template-columns:1fr} .ace-cols{grid-template-columns:1fr;gap:6px} .ace-tot{max-width:none}
+  .ace-item{grid-template-columns:1fr 1fr} .ace-item .c-tipo{grid-column:1/-1;padding-right:40px} .ace-item .c-x{position:absolute;right:8px;top:8px} .ace-item{position:relative}
+  .ace-parc{grid-template-columns:1fr 1fr} .ace-parc .c-n,.ace-parc .c-pd{grid-column:1/-1} }
 .btn.olho{padding-left:11px;padding-right:11px}
 .money{font-family:var(--money);font-variant-numeric:tabular-nums lining-nums;letter-spacing:-.01em}
 .pos{color:var(--jade)} .neg{color:var(--wine)} .muted{color:var(--ink3)}
@@ -464,6 +478,7 @@ const I = {
   importar:'<svg class="i" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="14" rx="2"/><circle cx="12" cy="13" r="3.5"/><path d="M8 6l1.5-2h5L16 6"/></svg>',
   motoristas:'<svg class="i" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5"/><circle cx="17" cy="9" r="2.5"/><path d="M17 14.5c2.2.3 3.8 1.9 4.5 4.5"/></svg>',
   fechamento:'<svg class="i" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h3"/></svg>',
+  acertos:'<svg class="i" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M8 15l2.5 2.5L16 13"/></svg>',
   pasta:'<svg class="i" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>',
   manutencao:'<svg class="i" viewBox="0 0 24 24"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z"/></svg>',
   caminhoes:'<svg class="i" viewBox="0 0 24 24"><path d="M2 6h11v10H2zM13 9h4l4 4v3h-8z"/><circle cx="6" cy="18" r="2"/><circle cx="17" cy="18" r="2"/></svg>',
@@ -539,13 +554,14 @@ function normalizar(s){
   s=s||{};
   s.motoristas=s.motoristas||[]; s.caminhoes=s.caminhoes||[]; s.lancs=s.lancs||[];
   s.caixa=s.caixa||{}; s.caixa.saldos=s.caixa.saldos||{}; s.caixa.lancs=s.caixa.lancs||[];
+  s.acertos=s.acertos||[]; s.ferias=s.ferias||[];
   return s;
 }
 function cadastroInicial(){
   return {
     motoristas: MOTORISTAS_INICIAIS.map(n=>({id:uid(), nome:n, fixo:0, ativo:true})),
     caminhoes: CAMINHOES_INICIAIS.map(([p,t])=>({id:uid(), placa:p, tipo:t, modelo:'', ativo:true})),
-    lancs: [], caixa:{saldos:{}, lancs:[]}
+    lancs: [], caixa:{saldos:{}, lancs:[]}, acertos:[], ferias:[]
   };
 }
 function statusSync(t){ const el=$('sync'); if(el) el.textContent=t; }
@@ -622,6 +638,7 @@ const PAGS = [
   {id:'viagens', nome:'Viagens', i:'viagens'},
   {id:'motoristas', nome:'Vales, faltas e folgas', i:'motoristas'},
   {id:'fechamento', nome:'Fechamento do mês', i:'fechamento'},
+  {id:'acertos', nome:'Acertos e férias', i:'acertos'},
   {id:'caixa', nome:'Fluxo de caixa', i:'caixa'},
   {id:'relatorios', nome:'Relatórios', i:'relatorio'},
   {id:'desempenho', nome:'Desempenho', i:'desempenho'},
@@ -631,7 +648,7 @@ const PAGS = [
   {id:'cadastros', nome:'Motoristas e caminhões', i:'caminhoes'},
   {id:'conta', nome:'Minha conta', i:'conta'}
 ];
-const MAIS_IDS=['caixa','relatorios','desempenho','motoristas','manutencao','documentos','cadastros','conta'];
+const MAIS_IDS=['acertos','caixa','relatorios','desempenho','motoristas','manutencao','documentos','cadastros','conta'];
 let pag='inicio';
 const V = { mes: mesAtual(), fMot:'', fPlaca:'', lMot:'', gPlaca:'', abertos:{} };
 function ir(p, opts){ pag=p; if(opts) Object.assign(V,opts); fecharMais(); history.replaceState(null,'','#'+p); window.scrollTo(0,0); render(); }
@@ -1488,6 +1505,7 @@ function caixaAutoTodos(ym){
   });
   cad.lancs.filter(l=>l.tipo==='vale'&&noMes(l.data,ym)).forEach(l=>{ const key='vale:'+l.id;
     out.push({id:key, auto:'vale', ref:ym, criado:tempo(l), motoristaId:l.motoristaId, tipo:'saida', data:l.data, desc:`Vale ${mot(l.motoristaId).nome}${l.desc?' · '+l.desc:''}`, valor:num(l.valor), pago:pagos[key]!==undefined?!!pagos[key]:l.data<=hoje()}); });
+  out.push(...caixaAcertos(ym));   // parcelas de 13º e férias (aba Acertos e férias)
   return out;
 }
 /* Ordem no caixa: por dia; dentro do dia, a ordem escolhida com as setas (cad.caixa.ordem) e, sem ela, a ordem de lançamento. */
@@ -1514,7 +1532,8 @@ function arrastarCaixa(ev){
     window.RENDER_PENDENTE=false;
     const dia=alvo?alvo.dataset.dia:diaOrig, id=tr.dataset.id;
     if(dia!==diaOrig){
-      if(/^(sal|ext|com|vale):/.test(id)){
+      if(/^ace:/.test(id)){ const {p}=parcelaPorId(id); if(!p){ render(); return; } p.data=dia; }
+      else if(/^(sal|ext|com|vale):/.test(id)){
         const l=caixaAuto(V.mes).find(x=>x.id===id); if(!l){ render(); return; }
         cad.caixa.ajustes=cad.caixa.ajustes||{}; const aj=cad.caixa.ajustes[id]||{};
         const orig=l.ajustado?l.valorHolerite:l.valor, dOrig=l.dataOriginal||l.data;
@@ -1525,7 +1544,7 @@ function arrastarCaixa(ev){
     cad.caixa.ordem=cad.caixa.ordem||{};
     [...tb.querySelectorAll('tr[data-id]')].filter(t=>(t===tr?dia:t.dataset.dia)===dia).forEach((t,k)=>{ cad.caixa.ordem[t.dataset.id]=k; });
     salvar(); render();
-    if(dia!==diaOrig) toast('Passou para o dia '+brCurto(dia)+(/^(sal|ext|com|vale):/.test(id)?' (só no fluxo de caixa; o holerite não muda)':''));
+    if(dia!==diaOrig) toast('Passou para o dia '+brCurto(dia)+(/^(sal|ext|com|vale):/.test(id)?' (só no fluxo de caixa; o holerite não muda)':/^ace:/.test(id)?' (a parcela do acerto também mudou)':''));
   };
   window.addEventListener('pointermove',mover); window.addEventListener('pointerup',soltar); window.addEventListener('pointercancel',soltar);
 }
@@ -1798,7 +1817,7 @@ function contasAVencer(dias){
   [somaMes(ma,-2), somaMes(ma,-1), ma, somaMes(ma,1)].forEach(ym=>{
     caixaMes(ym).linhas.forEach(l=>{
       if(l.tipo==='entrada'||l.pago||l.data>ate||vistos.has(l.id)) return;
-      if(l.data<hj && (l.auto ? !noMes(l.data,ma) : false)) return;   // automáticos (salários) de meses anteriores não viram lembrete
+      if(l.data<hj && (l.auto&&l.auto!=='acerto' ? !noMes(l.data,ma) : false)) return;   // automáticos (salários) de meses anteriores não viram lembrete
       vistos.add(l.id); out.push(l);
     }); });
   return out.sort((a,b)=>a.data.localeCompare(b.data));
@@ -1822,9 +1841,11 @@ function gravarAgenda(){
   }catch(e){ console.warn('agenda',e); }
 }
 function marcarPago(id,on){
+  if(/^ace:/.test(id)){ const {p}=parcelaPorId(id); if(p){ p.pago=on; salvar(); } render(); return; }
   if(/^(sal|ext|com|vale):/.test(id)){ cad.caixa.pagosAuto=cad.caixa.pagosAuto||{}; cad.caixa.pagosAuto[id]=on; salvar(); render(); return; }
   const l=cad.caixa.lancs.find(x=>x.id===id); if(!l) return; l.pago=on; salvar(); render(); }
 function abrirAuto(id){
+  if(/^ace:/.test(id)){ const {a}=parcelaPorId(id); if(a) formAcerto(a.id); return; }
   const l=caixaAuto(V.mes).find(x=>x.id===id); if(!l) return;
   const nome=esc(mot(l.motoristaId).nome), orig=l.ajustado?l.valorHolerite:l.valor;
   const origem={salario:`salário de ${mesNome(l.ref)} (fixo + benefícios − vales, faltas e descontos)`, extras:`viagens extras de ${mesNome(l.ref)}`, comissao:`comissão referente a ${mesNome(l.ref)}`, vale:`vale lançado em ${br(l.dataOriginal||l.data)}`}[l.auto];
@@ -1995,12 +2016,12 @@ function gerarRelatorio(){
       nota:'Manutenção vem da aba Manutenção; receitas e outros gastos vêm do fluxo de caixa (lançamentos ligados ao caminhão, inclusive a parte de cada um nos lançamentos divididos; descontos de um recebimento ligados ao caminhão entram em outros gastos). Se um mesmo gasto foi lançado nas duas abas, ele aparece duas vezes.'};
   }
   if(REL.tipo==='motorista'){
-    const cols=[{t:'Motorista',tipo:'txt'},{t:'Salário',tipo:'brl'},{t:'Comissões',tipo:'brl'},{t:'Viagens extras',tipo:'brl'},{t:'Vales',tipo:'brl'},{t:'Outros gastos ligados',tipo:'brl'},{t:'Total pago',tipo:'brl'}];
+    const cols=[{t:'Motorista',tipo:'txt'},{t:'Salário',tipo:'brl'},{t:'Comissões',tipo:'brl'},{t:'Viagens extras',tipo:'brl'},{t:'Vales',tipo:'brl'},{t:'13º e férias',tipo:'brl'},{t:'Outros gastos ligados',tipo:'brl'},{t:'Total pago',tipo:'brl'}];
     const cx=linhasCaixaPeriodo().filter(l=>l.tipo!=='entrada');
     const linhas=cad.motoristas.filter(m=>!fMot||m.id===fMot).map(m=>{
       const de_=cx.filter(l=>vincDe(l).motoristaId===m.id), s=a=>r2(soma(de_.filter(l=>l.auto===a),l=>l.valor));
-      const sal=s('salario'), com=s('comissao'), ext=s('extras'), val=s('vale'), out=r2(soma(de_.filter(l=>!l.auto),l=>l.valor));
-      return [m.nome, sal, com, ext, val, out, r2(sal+com+ext+val+out)]; }).filter(l=>l[6]);
+      const sal=s('salario'), com=s('comissao'), ext=s('extras'), val=s('vale'), ace=s('acerto'), out=r2(soma(de_.filter(l=>!l.auto),l=>l.valor));
+      return [m.nome, sal, com, ext, val, ace, out, r2(sal+com+ext+val+ace+out)]; }).filter(l=>l[7]);
     return {titulo:T.nome, sub, cols, linhas, total:linhas.length>1?somaColunas(linhas,cols):null, nota:'Pelo dia em que o dinheiro saiu do caixa (salário de outubro pago em novembro conta em novembro). Valores ajustados direto no caixa entram com o valor ajustado.'};
   }
   if(REL.tipo==='salarios'){
@@ -2168,6 +2189,475 @@ function docViagens(){
   const sub=[quem, placa, periodoTxt()].filter(Boolean).join(' · ');
   const arq=('viagens_'+tiraAc(quem).toLowerCase().replace(/[^a-z0-9]+/g,'_')+(placasFiltro().length?'_'+(placasFiltro().length===1?normPlaca(placa):tiraAc(placa).toLowerCase().replace(/[^a-z0-9]+/g,'_')):'')+'_'+(per?V.vDe+'_a_'+V.vAte:ym)).replace(/_+/g,'_').toLowerCase()+'.pdf';
   pdfTabelas({titulo:per?'Viagens do periodo':'Viagens do mes', sub, blocos:[resumo, lista]}, arq);
+}
+
+/* ======================= ACERTOS E FÉRIAS =======================
+   13º, férias em dinheiro e controle do descanso de cada motorista.
+   - Cadastro do motorista: carteira (data), salCarteira [{valor, desde}], feriasDesde.
+     Esses campos NÃO mexem no holerite nem no salário do fluxo de caixa.
+   - cad.acertos: {id, motoristaId, data, titulo, obs, itens[], descontos, parcelas[], soRegistro}
+       item: {id, tipo:'13'|'ferias'|'adicional'|'outro', desc, de, ate, meses, mesesSug, salario, pct, valor, calc}
+       parcela: {id, data, valor, pago, desc, anexos}
+   - cad.ferias: {id, motoristaId, periodo (início do período aquisitivo), inicio, fim, dias, situacao}
+   - Cada parcela entra no fluxo de caixa como lançamento automático 'ace:<acerto>:<parcela>'.
+   ================================================================ */
+const TIPOS_ACE={'13':'13º salário', ferias:'Férias', adicional:'Adicional de férias', outro:'Outro'};
+const SIT_FER={programada:'Programada', andamento:'Em andamento', concluida:'Concluída'};
+const dtA=s=>new Date(s+'T12:00:00');
+const fimMesA=ym=>ym+'-'+pad(new Date(+ym.slice(0,4),+ym.slice(5,7),0).getDate());
+const diasEntre=(a,b)=>Math.round((dtA(b)-dtA(a))/864e5);
+const cfgAce=()=>({adicional:(cad.acertoCfg&&cad.acertoCfg.adicional)||'30'});
+/* Mês com 15 dias ou mais (dentro do período) conta inteiro; com menos, não conta. */
+function mesesContados(de,ate){
+  if(!de||!ate||ate<de) return 0; let n=0;
+  for(let ym=de.slice(0,7); ym<=ate.slice(0,7); ym=somaMes(ym,1)){
+    const ini=de>ym+'-01'?de:ym+'-01', fim=ate<fimMesA(ym)?ate:fimMesA(ym);
+    if(diasEntre(ini,fim)+1>=15) n++;
+  }
+  return n;
+}
+/* Salário na carteira numa data (histórico: valor e "a partir de") */
+function salCart(m,data){
+  const h=(m.salCarteira||[]).filter(s=>num(s.valor)>0).slice().sort((a,b)=>(a.desde||'').localeCompare(b.desde||''));
+  if(!h.length) return 0; let v=num(h[0].valor);
+  h.forEach(s=>{ if(!s.desde||s.desde<=(data||hoje())) v=num(s.valor); }); return v;
+}
+const fatorPct=p=>String(p)==='1/3'?1/3:num(p)/100;
+const pctTxt=p=>String(p)==='1/3'?'1/3':dec(num(p))+'%';
+/* arredonda no centavo, meio centavo para cima (2.357,21 × 6 ÷ 12 = 1.178,605 → 1.178,61) */
+const r2c=v=>Math.round(v*100+(v>=0?1e-6:-1e-6))/100;
+function calcItem(it){
+  if(it.tipo==='outro') return r2(num(it.valor));
+  const base=num(it.salario)*num(it.meses)/12;
+  return r2c(it.tipo==='adicional'?base*fatorPct(it.pct):base);
+}
+const totalAce=a=>r2(soma(a.itens||[],i=>num(i.valor)));
+const liquidoAce=a=>r2(totalAce(a)-num(a.descontos));
+const pagoAce=a=>a.soRegistro?liquidoAce(a):r2(soma((a.parcelas||[]).filter(p=>p.pago),p=>num(p.valor)));
+const motsAce=()=>cad.motoristas.filter(m=>!ehPL(m)&&(m.ativo!==false||(cad.acertos||[]).some(a=>a.motoristaId===m.id)));
+const cadIncompleto=m=>!m.carteira||!salCart(m)||!m.feriasDesde;
+const tempoCasa=de=>{ if(!de) return ''; const t=mesesInteiros(de,hoje()), a=Math.floor(t/12), m=t%12; return [a?a+(a>1?' anos':' ano'):'', m?m+(m>1?' meses':' mês'):''].filter(Boolean).join(' e ')||'menos de 1 mês'; };
+function mesesInteiros(de,ate){ if(!de||!ate||ate<de) return 0; let n=0; while(dataMaisMeses(de,n+1)<=ate) n++; return n; }
+
+/* 13º do ano: meses contados (desde a carteira, ou desde a data escolhida no acerto do ano), valor, pago e falta */
+function decimoAno(m,ano){
+  const its=(cad.acertos||[]).filter(a=>a.motoristaId===m.id).flatMap(a=>(a.itens||[]).filter(i=>i.tipo==='13'&&(i.ate||i.de||a.data).slice(0,4)===String(ano)).map(i=>({...i, a})));
+  const desdeAce=its.map(i=>i.de).filter(Boolean).sort()[0];
+  const ini0=desdeAce||m.carteira; if(!ini0||!salCart(m)) return null;
+  const ini=ini0>ano+'-01-01'?ini0:ano+'-01-01', fimA=m.desligamento&&m.desligamento<ano+'-12-31'?m.desligamento:ano+'-12-31';
+  const meses=mesesContados(ini,fimA), sal=salCart(m,fimA<hoje()?fimA:hoje());
+  const acertado=r2(soma(its,i=>num(i.valor))), mesesAce=soma(its,i=>num(i.meses));
+  const pago=r2(soma(its,i=>{ const l=liquidoAce(i.a); return l>0?num(i.valor)*pagoAce(i.a)/l:0; }));
+  const valor=r2c(sal*meses/12);
+  return {meses, mesesAce, valor, acertado, pago, falta:r2(Math.max(0,Math.max(valor,acertado)-pago)), desde:ini0};
+}
+/* Períodos de férias (descanso): a cada 12 meses desde "Férias contam desde" fecha um período de 30 dias; prazo de 12 meses para tirar. */
+function periodosFerias(m){
+  if(!m.feriasDesde) return null;
+  const hj=hoje(), fs=(cad.ferias||[]).filter(f=>f.motoristaId===m.id), out=[];
+  for(let k=0;;k++){
+    const ini=dataMaisMeses(m.feriasDesde,12*k), fim=somaDias(dataMaisMeses(m.feriasDesde,12*(k+1)),-1);
+    if(ini>hj) break;
+    const fechado=fim<hj, limite=somaDias(dataMaisMeses(m.feriasDesde,12*(k+2)),-1);
+    const lanc=fs.filter(f=>f.periodo===ini), gozados=soma(lanc,f=>num(f.dias)), concl=soma(lanc.filter(f=>f.situacao==='concluida'),f=>num(f.dias));
+    const p={k, ini, fim, fechado, limite, gozados, concluidos:concl, faltam:Math.max(0,30-gozados), lanc,
+      mesesComp:fechado?12:mesesInteiros(ini,hj), diasPrazo:diasEntre(hj,limite)};
+    p.estado=!fechado?'aquisitivo':p.faltam===0?'ok':p.diasPrazo<0?'vencida':p.diasPrazo<=30?'30':p.diasPrazo<=60?'60':p.diasPrazo<=90?'90':'aberto';
+    out.push(p); if(k>60) break;
+  }
+  return out;
+}
+function avisoFerias(m){
+  const ps=periodosFerias(m)||[], ab=ps.filter(p=>p.fechado&&p.faltam>0);
+  const venc=ab.filter(p=>p.estado==='vencida'), perto=ab.filter(p=>['30','60','90'].includes(p.estado));
+  return {ps, ab, venc, perto};
+}
+
+R.acertos = () => {
+  cad.acertos=cad.acertos||[]; cad.ferias=cad.ferias||[];
+  const ano=String(V.aAno||hoje().slice(0,4)), ms=motsAce();
+  const parcelasAbertas=cad.acertos.filter(a=>!a.soRegistro).flatMap(a=>(a.parcelas||[]).filter(p=>!p.pago));
+  const pagoAno=r2(soma(cad.acertos,a=>a.soRegistro?(a.data.slice(0,4)===ano?liquidoAce(a):0):soma((a.parcelas||[]).filter(p=>p.pago&&p.data.slice(0,4)===ano),p=>num(p.valor))));
+  const alerta=ms.filter(m=>{ const x=avisoFerias(m); return x.venc.length||x.perto.length; }), incomp=ms.filter(cadIncompleto);
+  return `
+  <div class="head"><div><h1>Acertos e férias</h1><p>13º, férias em dinheiro e controle do descanso de cada motorista. Nada daqui muda o holerite do mês.</p></div>
+    <div class="tools">${botaoOlho()}<button class="btn sec" onclick="formCfgAce()">Adicional padrão: ${pctTxt(cfgAce().adicional)}</button><button class="btn sec" onclick="pdfResumoAce()">${I.pdf}Resumo geral</button><button class="btn sec" onclick="formImportAce()">Importar</button><button class="btn" onclick="formAcerto()">${I.lancar}Novo acerto</button></div></div>
+  <div class="faixa">
+    <div><div class="l">A pagar (em aberto)</div><div class="v money">${brl(soma(parcelasAbertas,p=>num(p.valor)))}</div><div class="s">${parcelasAbertas.length} parcela(s)</div></div>
+    <div><div class="l">Pago em ${ano}</div><div class="v money">${brl(pagoAno)}</div></div>
+    <div><div class="l">Férias vencidas ou perto do prazo</div><div class="v money">${alerta.length}</div><div class="s">motorista(s)</div></div>
+    <div><div class="l">Cadastros incompletos</div><div class="v money">${incomp.length}</div>${incomp.length?`<div class="s">${incomp.map(m=>esc(m.nome)).join(', ')}</div>`:''}</div>
+  </div>
+  ${ms.length?`<div class="ace-grid">${ms.map(m=>cartaoAce(m,ano)).join('')}</div>`:'<div class="panel"><div class="vazio">Nenhum motorista com salário cadastrado.</div></div>'}`;
+};
+function cartaoAce(m,ano){
+  const ln=(a,b,cls)=>`<div class="ln"><span>${a}</span><span class="${cls||''}">${b}</span></div>`;
+  const acs=(cad.acertos||[]).filter(a=>a.motoristaId===m.id), abertas=acs.filter(a=>!a.soRegistro).flatMap(a=>(a.parcelas||[]).filter(p=>!p.pago));
+  const topo=`<div class="topo">${av(m)}<div class="nome"><b>${esc(m.nome)}</b><span class="muted" style="font-size:13px">${m.admissao?'Começou em '+br(m.admissao):'Início não informado'}${m.carteira?' · carteira '+br(m.carteira):''}${(m.carteira||m.admissao)?' · '+tempoCasa(m.admissao&&(!m.carteira||m.admissao<m.carteira)?m.admissao:m.carteira)+' de casa':''}</span></div>
+    ${abertas.length?`<span class="tag t-warn">${brl(soma(abertas,p=>num(p.valor)))} a pagar</span>`:''}</div>`;
+  const botoes=`<div class="tools" style="margin-top:12px;flex-wrap:wrap"><button class="btn sm" onclick="formAcerto(null,'${m.id}')">${I.lancar}Novo acerto</button><button class="btn sm sec" onclick="formFerias(null,'${m.id}')">Lançar férias</button><button class="btn sm sec" onclick="verHistAce('${m.id}')">Ver histórico${acs.length?' ('+acs.length+')':''}</button></div>`;
+  if(cadIncompleto(m)){
+    const falta=[!m.carteira&&'data da carteira',!salCart(m)&&'salário na carteira',!m.feriasDesde&&'"férias contam desde"'].filter(Boolean);
+    return `<div class="panel ace-card">${topo}<div class="aviso info" style="margin:12px 0 0"><div><b>Completar cadastro</b>Falta ${falta.join(', ')}. Sem isso o sistema não calcula o 13º e as férias. <button class="link" onclick="formMot('${m.id}')">Completar agora</button></div></div>${abertasHtml(m)}${botoes}</div>`;
+  }
+  const d=decimoAno(m,ano), x=avisoFerias(m), atual=x.ps[x.ps.length-1];
+  const corEstado={vencida:'t-bad','30':'t-bad','60':'t-warn','90':'t-warn'};
+  return `<div class="panel ace-card">${topo}
+    <div class="ace-cols"><div>
+      <div class="bloco-t">Salário na carteira</div>${ln('Atual',`<b class="money">${brl(salCart(m))}</b>`)}
+      <div class="bloco-t" style="margin-top:12px">13º de ${ano}</div>
+      ${d?`${ln(`${d.meses} mes(es) contado(s) <span class="muted">desde ${br(d.desde>ano+'-01-01'?d.desde:ano+'-01-01')}</span>`,`<span class="money">${brl(d.valor)}</span>`)}
+      ${ln('Já pago',`<span class="money">${brl(d.pago)}</span>`)}${d.acertado>d.pago?ln('Acertado, a pagar',`<span class="money">${brl(r2(d.acertado-d.pago))}</span>`):''}
+      ${ln('Falta',`<b class="money">${brl(d.falta)}</b>`)}`:'<div class="muted">—</div>'}
+    </div><div>
+      <div class="bloco-t">Férias (descanso)</div>
+      ${atual?ln(`Período atual <span class="muted">${br(atual.ini)} a ${br(atual.fim)}</span>`,`${atual.mesesComp} de 12 meses`):''}
+      ${ln('Períodos completos sem descanso',`<b>${x.ab.length}</b>`)}
+      ${x.ab.map(p=>ln(`${br(p.ini)} a ${br(p.fim)} · faltam ${p.faltam} dia(s)`,`<span class="tag ${corEstado[p.estado]||'t-mut'}">${p.estado==='vencida'?'venceu em '+br(p.limite):'tirar até '+br(p.limite)}${['30','60','90'].includes(p.estado)?' · '+p.diasPrazo+' dias':''}</span>`)).join('')}
+      ${(cad.ferias||[]).filter(f=>f.motoristaId===m.id&&f.situacao!=='concluida').map(f=>ln(`${SIT_FER[f.situacao]}: ${br(f.inicio)} a ${br(f.fim)}`,`${f.dias} dia(s) <button class="icon-btn" title="Editar" onclick="formFerias('${f.id}')">${I.editar}</button>`)).join('')}
+    </div></div>${abertasHtml(m)}${botoes}</div>`;
+}
+function abertasHtml(m){
+  const ps=(cad.acertos||[]).filter(a=>a.motoristaId===m.id&&!a.soRegistro).flatMap(a=>(a.parcelas||[]).map((p,k)=>({a,p,k}))).filter(x=>!x.p.pago).sort((x,y)=>x.p.data.localeCompare(y.p.data));
+  if(!ps.length) return '';
+  return `<div class="bloco-t" style="margin-top:12px">Parcelas a pagar</div>${ps.map(({a,p,k})=>`<div class="ln"><span>${br(p.data)} · ${esc(descParcela(a,k))}</span><span style="display:inline-flex;gap:8px;align-items:center"><span class="money">${brl(p.valor)}</span><label style="display:inline-flex;gap:4px;align-items:center;font-size:13px;cursor:pointer"><input type="checkbox" class="chk" onchange="marcarPago('ace:${a.id}:${p.id}',this.checked)"> Pago</label></span></div>`).join('')}`;
+}
+function tituloAce(a){
+  if(a.titulo) return a.titulo;
+  const ts=[...new Set((a.itens||[]).map(i=>i.tipo==='adicional'?'ferias':i.tipo))];
+  return ts.length===1?(ts[0]==='13'?'13º':ts[0]==='ferias'?'Férias':'Acerto'):'Acerto';
+}
+function descParcela(a,k){
+  const n=(a.parcelas||[]).length, p=a.parcelas[k];
+  return (p&&p.desc?p.desc+' · ':'')+`${tituloAce(a)} ${mot(a.motoristaId).nome}${n>1?` (${k+1}/${n})`:''}`;
+}
+/* Parcelas no fluxo de caixa (automáticas, como salários e vales) */
+function caixaAcertos(ym){
+  const out=[];
+  (cad.acertos||[]).filter(a=>!a.soRegistro).forEach(a=>(a.parcelas||[]).forEach((p,k)=>{
+    if(!p.data||!noMes(p.data,ym)||!(num(p.valor)>0)) return;
+    out.push({id:`ace:${a.id}:${p.id}`, auto:'acerto', ref:ym, acertoId:a.id, criado:a.criado||0, motoristaId:a.motoristaId, tipo:'saida', data:p.data, desc:descParcela(a,k), valor:r2(num(p.valor)), pago:!!p.pago});
+  }));
+  return out;
+}
+function parcelaPorId(id){ const [,aid,pid]=id.split(':'); const a=(cad.acertos||[]).find(x=>x.id===aid); return a?{a, p:(a.parcelas||[]).find(x=>x.id===pid)}:{}; }
+
+/* ---------- formulário do acerto ---------- */
+let ACE=null;
+function sugItem(tipo, m, dataAce, base){
+  const sal=salCart(m,dataAce), ano=dataAce.slice(0,4), it={id:uid(), tipo, desc:'', salario:sal, pct:tipo==='adicional'?cfgAce().adicional:'', valor:0};
+  if(tipo==='13'){ const ini=[m.carteira||m.admissao, ano+'-01-01'].filter(Boolean).sort().pop(); it.de=ini; it.ate=ano+'-12-31'; }
+  else if(tipo==='ferias'||tipo==='adicional'){ const ps=periodosFerias(m)||[], p=ps[ps.length-1]; it.de=base&&base.de||(p?p.ini:(m.feriasDesde||m.carteira||'')); it.ate=base&&base.ate||(p&&p.fim<dataAce?p.fim:dataAce); }
+  else { it.de=''; it.ate=''; it.meses=0; }
+  if(base&&tipo==='adicional'){ it.salario=base.salario; it.meses=base.meses; }
+  it.mesesSug=tipo==='outro'?0:mesesSugeridos(it, m, null);
+  if(it.meses==null||!(tipo==='adicional'&&base)) it.meses=it.mesesSug;
+  it.calc=calcItem(it); it.valor=it.calc; return it;
+}
+function mesesSugeridos(it, m, aceId){
+  if(it.tipo==='outro'||!it.de||!it.ate) return 0;
+  let n=mesesContados(it.de,it.ate);
+  if(it.tipo==='13'){ // desconta meses de 13º já acertados no mesmo ano
+    const ano=it.ate.slice(0,4);
+    n-=soma((cad.acertos||[]).filter(a=>a.motoristaId===m.id&&a.id!==aceId).flatMap(a=>(a.itens||[]).filter(i=>i.tipo==='13'&&(i.ate||'').slice(0,4)===ano)),i=>num(i.meses));
+  }
+  return Math.max(0,n);
+}
+function conflitosAce(){
+  if(!ACE) return [];
+  const out=[];
+  ACE.itens.filter(i=>i.tipo!=='outro'&&i.de&&i.ate).forEach(i=>{
+    (cad.acertos||[]).filter(a=>a.motoristaId===ACE.motoristaId&&a.id!==ACE.id).forEach(a=>(a.itens||[]).forEach(j=>{
+      if(j.tipo===i.tipo&&j.de&&j.ate&&j.de<=i.ate&&i.de<=j.ate) out.push(`${TIPOS_ACE[i.tipo]} de ${br(i.de)} a ${br(i.ate)} já aparece no acerto de ${br(a.data)} (${br(j.de)} a ${br(j.ate)}, ${brl(j.valor)}).`);
+    }));
+  });
+  return [...new Set(out)];
+}
+function formAcerto(id, motId){
+  cad.acertos=cad.acertos||[];
+  const a0=id?cad.acertos.find(x=>x.id===id):null; if(id&&!a0) return;
+  ACE=a0?JSON.parse(JSON.stringify(a0)):{id:null, motoristaId:motId||'', data:hoje(), titulo:'', obs:'', itens:[], descontos:0, parcelas:[], soRegistro:false};
+  if(!ACE.parcelas.length) ACE.parcelas=[{id:uid(), data:ACE.data, valor:0, pago:false, desc:''}];
+  ACE.parcAuto=!a0;
+  const mots=motsAce();
+  abrirModal({titulo:id?'Editar acerto':'Novo acerto', larg:'860px',
+    corpo:`<div class="fg">
+      <label class="field"><span>Motorista</span><select class="inp" name="mot" onchange="ACE.motoristaId=this.value;ACE.itens=[];desenharAce()" required><option value="">Escolha…</option>${mots.map(m=>`<option value="${m.id}" ${m.id===ACE.motoristaId?'selected':''}>${esc(m.nome)}</option>`).join('')}</select></label>
+      <label class="field"><span>Data do acerto</span><input class="inp" type="date" name="data" value="${ACE.data}" onchange="ACE.data=this.value;if(ACE.parcAuto){ACE.parcelas.forEach((p,k)=>p.data=dataMaisMeses(this.value,k));desenharParcAce();}"></label>
+      <label class="field"><span>Título (opcional)</span><input class="inp" name="titulo" value="${esc(ACE.titulo)}" placeholder="Ex.: 13º e férias de 2026" oninput="ACE.titulo=this.value;desenharParcAce()"></label>
+      <label class="field"><span>Observação (opcional)</span><input class="inp" name="obs" value="${esc(ACE.obs)}" oninput="ACE.obs=this.value"></label></div>
+      <div id="aceCorpo"></div>`,
+    extraFim:id?`<button type="button" class="btn danger" onclick="apagarAcerto('${id}')">${I.lixo}Apagar</button>`:'',
+    aoConfirmar:f=>salvarAcerto(f)});
+  desenharAce();
+}
+function desenharAce(){
+  const el=$('aceCorpo'); if(!el||!ACE) return;
+  const m=cad.motoristas.find(x=>x.id===ACE.motoristaId);
+  if(!m){ el.innerHTML='<div class="muted" style="margin:8px 0">Escolha o motorista para calcular.</div>'; return; }
+  const sem=cadIncompleto(m)?`<div class="aviso info" style="margin:6px 0 10px"><div><b>Cadastro incompleto</b>Sem carteira, salário ou "férias contam desde", o sistema não sugere os meses. Dá para preencher os itens à mão.</div></div>`:'';
+  const pcts=['30','1/3'];
+  el.innerHTML=`${sem}<div class="bloco-t" style="margin-top:6px">Itens</div>
+    <div class="ace-its">${ACE.itens.map((it,i)=>{ const man=r2(num(it.valor))!==r2(calcItem(it))||(it.tipo!=='outro'&&num(it.meses)!==num(it.mesesSug)), o=it.tipo==='outro';
+      return `<div class="ace-item">
+      <label class="c-tipo"><span>Tipo</span><select class="inp" onchange="mudarItemAce(${i},'tipo',this.value)">${Object.entries(TIPOS_ACE).map(([k,t])=>`<option value="${k}" ${it.tipo===k?'selected':''}>${t}</option>`).join('')}</select></label>
+      <label class="c-de"><span>De</span><input class="inp" type="date" value="${it.de||''}" onchange="mudarItemAce(${i},'de',this.value)"></label>
+      <label class="c-ate"><span>Até</span><input class="inp" type="date" value="${it.ate||''}" onchange="mudarItemAce(${i},'ate',this.value)"></label>
+      <label class="c-mes"><span>Meses</span><input class="inp num" inputmode="numeric" value="${o?'':num(it.meses)}" ${o?'disabled':''} onchange="mudarItemAce(${i},'meses',this.value)"></label>
+      <label class="c-sal"><span>Salário</span><input class="inp num" inputmode="decimal" value="${o?'':fmtInp(it.salario)}" ${o?'disabled':''} onchange="mudarItemAce(${i},'salario',this.value)"></label>
+      <label class="c-pct"><span>Adicional</span>${it.tipo==='adicional'?`<select class="inp" onchange="if(this.value==='x'){const v=prompt('Percentual (ex.: 40)');if(!v){desenharAce();return;}mudarItemAce(${i},'pct',String(num(v)))}else mudarItemAce(${i},'pct',this.value)">${[...new Set([...pcts,String(it.pct)])].map(p=>`<option value="${p}" ${String(it.pct)===p?'selected':''}>${pctTxt(p)}</option>`).join('')}<option value="x">Outro…</option></select>`:'<span class="inp muted" style="display:block;background:var(--paper)">—</span>'}</label>
+      <label class="c-val"><span>Valor</span><input class="inp num" inputmode="decimal" value="${fmtInp(it.valor)}" onchange="mudarItemAce(${i},'valor',this.value)"></label>
+      <button type="button" class="icon-btn c-x" title="Tirar este item" onclick="ACE.itens.splice(${i},1);if(ACE.parcAuto)dividirParcAce(ACE.parcelas.length);desenharAce()">${I.x}</button>
+      <label class="c-desc"><span>Descrição (opcional)</span><input class="inp" value="${esc(it.desc||'')}" oninput="ACE.itens[${i}].desc=this.value"></label>
+      ${man?`<div class="ace-man">ajustado à mão${!o?` · calculado: ${brl(calcItem({...it, meses:it.mesesSug}))}${num(it.meses)!==num(it.mesesSug)?` (${it.mesesSug} meses)`:''}`:''}</div>`:''}</div>`; }).join('')||'<div class="muted" style="margin:6px 0">Nenhum item. Use os botões abaixo.</div>'}</div>
+    <div class="tools" style="margin:8px 0 4px;flex-wrap:wrap">${Object.entries(TIPOS_ACE).map(([k,t])=>`<button type="button" class="btn sm sec" onclick="addItemAce('${k}')">${I.lancar}${t}</button>`).join('')}</div>
+    <div class="ace-tot"><div class="ln"><span>Total bruto</span><b class="money">${brl(totalAce(ACE))}</b></div>
+      <div class="ln"><span>Descontos (opcional)</span><input class="inp num" style="width:130px" inputmode="decimal" value="${fmtInp(ACE.descontos)}" onchange="ACE.descontos=r2(num(this.value));if(ACE.parcAuto)dividirParcAce(ACE.parcelas.length);desenharAce()"></div>
+      <div class="ln"><span>Total a pagar</span><b class="money">${brl(liquidoAce(ACE))}</b></div></div>
+    ${conflitosAce().map(t=>`<div class="aviso" style="margin:8px 0 0"><div><b>Esse período já foi acertado</b>${esc(t)} Confira para não pagar duas vezes.</div></div>`).join('')}
+    <div class="bloco-t" style="margin-top:16px">Pagamento</div>
+    <label class="toggle"><input type="checkbox" ${ACE.soRegistro?'checked':''} onchange="ACE.soRegistro=this.checked;desenharAce()"> Já foi pago antes, só registrar <span class="muted" style="font-weight:400">(entra no histórico e não vai para o fluxo de caixa)</span></label>
+    <div id="aceParc"></div>`;
+  desenharParcAce();
+}
+function desenharParcAce(){
+  const el=$('aceParc'); if(!el||!ACE) return;
+  if(ACE.soRegistro){ el.innerHTML=''; return; }
+  const n=ACE.parcelas.length, s=r2(soma(ACE.parcelas,p=>num(p.valor))), dif=r2(liquidoAce(ACE)-s);
+  el.innerHTML=`<div class="tools" style="margin:6px 0;align-items:center;flex-wrap:wrap"><span>Parcelas:</span>
+    ${[1,2,3,4,5,6].map(k=>`<button type="button" class="btn sm ${n===k?'':'sec'}" onclick="dividirParcAce(${k});ACE.parcAuto=true;desenharParcAce()">${k===1?'À vista':k+'x'}</button>`).join('')}</div>
+    <div class="ace-its">${ACE.parcelas.map((p,k)=>`<div class="ace-item ace-parc"><b class="c-n">${k+1}ª</b>
+      <label><span>Data</span><input class="inp" type="date" value="${p.data||''}" onchange="ACE.parcelas[${k}].data=this.value"></label>
+      <label><span>Valor</span><input class="inp num" inputmode="decimal" value="${fmtInp(p.valor)}" onchange="ACE.parcelas[${k}].valor=r2(num(this.value));ACE.parcAuto=false;desenharParcAce()"></label>
+      <label class="c-pd"><span>Descrição no caixa (opcional)</span><input class="inp" value="${esc(p.desc||'')}" placeholder="${esc(descParcela(ACE,k))}" oninput="ACE.parcelas[${k}].desc=this.value"></label>
+      <label class="toggle" style="margin:0;align-self:end;padding-bottom:10px"><input type="checkbox" ${p.pago?'checked':''} onchange="ACE.parcelas[${k}].pago=this.checked"> Pago</label></div>`).join('')}</div>
+    <div class="ajuda">${dif?`<b style="color:var(--wine)">A soma das parcelas (${brl(s)}) não bate com o total (${brl(liquidoAce(ACE))}): diferença de ${brl(dif)}.</b>`:'A soma das parcelas bate com o total.'} Cada parcela entra sozinha no fluxo de caixa na data dela. O comprovante de cada parcela pode ser anexado depois, no histórico.</div>`;
+}
+function dividirParcAce(n){
+  const tot=liquidoAce(ACE), cada=r2(Math.floor(tot/n*100)/100), velhas=ACE.parcelas;
+  ACE.parcelas=Array.from({length:n},(_,k)=>({id:velhas[k]?velhas[k].id:uid()+k, data:velhas[k]&&velhas[k].data||dataMaisMeses(ACE.data||hoje(),k), valor:k===n-1?r2(tot-cada*(n-1)):cada, pago:velhas[k]?!!velhas[k].pago:false, desc:velhas[k]?velhas[k].desc||'':'', anexos:velhas[k]?velhas[k].anexos||[]:[]}));
+}
+function addItemAce(tipo){
+  const m=cad.motoristas.find(x=>x.id===ACE.motoristaId); if(!m) return;
+  const base=tipo==='adicional'?[...ACE.itens].reverse().find(i=>i.tipo==='ferias'):null;
+  const it=sugItem(tipo,m,ACE.data||hoje(),base); it.mesesSug=mesesSugeridos(it,m,ACE.id); if(!base) { it.meses=it.mesesSug; it.calc=calcItem(it); it.valor=it.calc; }
+  ACE.itens.push(it); if(ACE.parcAuto) dividirParcAce(ACE.parcelas.length); desenharAce();
+}
+function mudarItemAce(i,k,v){
+  const it=ACE.itens[i], m=cad.motoristas.find(x=>x.id===ACE.motoristaId)||{};
+  const eraCalc=r2(num(it.valor))===r2(calcItem(it));
+  if(k==='valor'){ it.valor=r2(num(v)); }
+  else {
+    if(k==='meses') it.meses=int(v); else if(k==='salario') it.salario=r2(num(v)); else it[k]=v;
+    if(k==='tipo'){ if(v==='adicional'&&!it.pct) it.pct=cfgAce().adicional; if(v==='outro'){ it.meses=0; } }
+    if(['de','ate','tipo'].includes(k)){ const antes=num(it.mesesSug); it.mesesSug=mesesSugeridos(it,m,ACE.id); if(num(it.meses)===antes) it.meses=it.mesesSug; if(k==='ate'&&it.tipo!=='outro'&&m.id) it.salario=salCart(m,it.ate)||it.salario; }
+    if(eraCalc) it.valor=calcItem(it);
+  }
+  if(ACE.parcAuto) dividirParcAce(ACE.parcelas.length);
+  desenharAce();
+}
+async function salvarAcerto(f){
+  const a=ACE; a.motoristaId=f.mot.value; a.data=f.data.value; a.titulo=f.titulo.value.trim(); a.obs=f.obs.value.trim();
+  if(!a.motoristaId||!a.data){ toast('Escolha o motorista e a data.',true); return false; }
+  if(!a.itens.length){ toast('Adicione pelo menos um item.',true); return false; }
+  if(a.itens.some(i=>!(num(i.valor)>0))){ toast('Todo item precisa ter valor.',true); return false; }
+  a.itens.forEach(i=>{ i.valor=r2(num(i.valor)); i.calc=calcItem({...i, meses:i.mesesSug}); });
+  if(liquidoAce(a)<=0){ toast('O total a pagar precisa ser maior que zero.',true); return false; }
+  if(a.soRegistro){ a.parcelas=[]; }
+  else {
+    if(a.parcelas.some(p=>!p.data||!(num(p.valor)>0))){ toast('Cada parcela precisa de data e valor.',true); return false; }
+    if(r2(soma(a.parcelas,p=>num(p.valor)))!==liquidoAce(a)){ toast('A soma das parcelas tem que bater com o total a pagar.',true); return false; }
+  }
+  const c=conflitosAce();
+  const o={id:a.id||uid(), motoristaId:a.motoristaId, data:a.data, titulo:a.titulo, obs:a.obs, soRegistro:!!a.soRegistro, descontos:r2(num(a.descontos)),
+    itens:a.itens.map(i=>({id:i.id, tipo:i.tipo, desc:(i.desc||'').trim(), de:i.de||'', ate:i.ate||'', meses:num(i.meses), mesesSug:num(i.mesesSug), salario:r2(num(i.salario)), pct:i.tipo==='adicional'?String(i.pct):'', valor:i.valor, calc:i.calc})),
+    parcelas:a.parcelas.map(p=>({id:p.id, data:p.data, valor:r2(num(p.valor)), pago:!!p.pago, desc:(p.desc||'').trim(), anexos:p.anexos||[]})), criado:a.criado||Date.now()};
+  const i=cad.acertos.findIndex(x=>x.id===o.id); if(i>=0) cad.acertos[i]=o; else cad.acertos.push(o);
+  salvar(); toast(c.length?'Acerto salvo (atenção: período repetido em outro acerto)':'Acerto salvo', !!c.length);
+}
+function apagarAcerto(id){
+  const a=(cad.acertos||[]).find(x=>x.id===id); if(!a) return;
+  confirmar('Apagar este acerto?', `${esc(tituloAce(a))} de ${esc(mot(a.motoristaId).nome)}, ${brl(liquidoAce(a))} em ${br(a.data)}. As parcelas saem do fluxo de caixa. Não dá para desfazer.`, 'Apagar', ()=>{
+    (a.parcelas||[]).forEach(p=>apagarAnexosDe(p.anexos)); cad.acertos=cad.acertos.filter(x=>x.id!==id); salvar(); toast('Acerto apagado'); });
+}
+function formComprovante(aid,pid){
+  const a=(cad.acertos||[]).find(x=>x.id===aid), p=a&&(a.parcelas||[]).find(x=>x.id===pid); if(!p) return;
+  abrirModal({titulo:'Comprovante da parcela', desc:`${esc(descParcela(a,a.parcelas.indexOf(p)))} · ${brl(p.valor)} em ${br(p.data)}`,
+    corpo:`${campoAnexos(p.anexos)}<label class="toggle"><input type="checkbox" name="pago" ${p.pago?'checked':''}> Já foi pago</label>`,
+    aoConfirmar:async f=>{ let ax; try{ ax=await salvarAnexos('acerto'); }catch(e){ return false; }
+      const pp=cad.acertos.find(x=>x.id===aid).parcelas.find(x=>x.id===pid); pp.anexos=ax; pp.pago=f.pago.checked; salvar(); toast('Salvo'); }});
+}
+function verHistAce(motId){
+  const m=mot(motId), acs=(cad.acertos||[]).filter(a=>a.motoristaId===motId).sort((a,b)=>b.data.localeCompare(a.data));
+  const fs=(cad.ferias||[]).filter(f=>f.motoristaId===motId).sort((a,b)=>(b.inicio||'').localeCompare(a.inicio||''));
+  abrirModal({titulo:'Histórico de '+esc(m.nome), larg:'760px', ok:'', cancelar:'Fechar',
+    corpo:`<div class="bloco-t">Acertos</div>${acs.length?acs.map(a=>`<div class="panel" style="padding:12px 14px;margin:8px 0">
+      <div class="ln"><span><b>${esc(tituloAce(a))}</b> · ${br(a.data)}${a.soRegistro?' <span class="tag t-mut">só registro</span>':''}</span><span class="money"><b>${brl(liquidoAce(a))}</b></span></div>
+      ${(a.itens||[]).map(i=>`<div class="ln muted" style="font-size:13px"><span>${TIPOS_ACE[i.tipo]}${i.desc?' · '+esc(i.desc):''}${i.de?` · ${br(i.de)} a ${br(i.ate)}`:''}${i.tipo!=='outro'?` · ${i.meses} mes(es) × ${brl(i.salario)}/12${i.tipo==='adicional'?' × '+pctTxt(i.pct):''}`:''}${r2(i.valor)!==r2(i.calc)?' · ajustado à mão':''}</span><span class="money">${brl(i.valor)}</span></div>`).join('')}
+      ${num(a.descontos)?`<div class="ln muted" style="font-size:13px"><span>Descontos</span><span class="money">− ${brl(a.descontos)}</span></div>`:''}
+      ${(a.parcelas||[]).map(p=>`<div class="ln" style="font-size:13px"><span>${br(p.data)} · ${brl(p.valor)} ${p.pago?'<span class="tag t-ok">pago</span>':'<span class="tag t-warn">a pagar</span>'}${(p.anexos||[]).length?` · <button class="link" onclick="verAnexos(${esc(JSON.stringify(p.anexos))})">${p.anexos.length} comprovante(s)</button>`:''}</span><button class="btn sm sec" onclick="formComprovante('${a.id}','${p.id}')">${I.clip}Comprovante</button></div>`).join('')}
+      ${a.obs?`<div class="muted" style="font-size:13px;margin-top:4px">${esc(a.obs)}</div>`:''}
+      <div class="tools" style="margin-top:8px"><button class="btn sm sec" onclick="formAcerto('${a.id}')">${I.editar}Editar</button><button class="btn sm sec" onclick="pdfAcerto('${a.id}')">${I.pdf}Folha do acerto</button></div></div>`).join(''):'<div class="muted">Nenhum acerto.</div>'}
+    <div class="bloco-t" style="margin-top:14px">Férias (descanso)</div>${fs.length?fs.map(f=>`<div class="ln"><span>${br(f.inicio)} a ${br(f.fim)} · ${f.dias} dia(s) · período ${br(f.periodo)} <span class="tag t-mut">${SIT_FER[f.situacao]}</span></span><button class="icon-btn" title="Editar" onclick="formFerias('${f.id}')">${I.editar}</button></div>`).join(''):'<div class="muted">Nenhuma férias lançada.</div>'}`});
+}
+
+/* ---------- férias (descanso) ---------- */
+function formFerias(id, motId){
+  cad.ferias=cad.ferias||[];
+  const f0=id?cad.ferias.find(x=>x.id===id):null; if(id&&!f0) return;
+  const f=f0?{...f0}:{motoristaId:motId||'', periodo:'', inicio:'', fim:'', dias:30, situacao:'programada'};
+  const ops=mid=>{ const m=cad.motoristas.find(x=>x.id===mid); const ps=m?periodosFerias(m)||[]:[];
+    return ps.map(p=>`<option value="${p.ini}" ${f.periodo===p.ini?'selected':''}>${br(p.ini)} a ${br(p.fim)}${p.fechado?` · faltam ${p.faltam+(f0&&f0.periodo===p.ini?num(f0.dias):0)} dia(s)`:' (ainda em formação)'}</option>`).join(''); };
+  if(!f.periodo&&f.motoristaId){ const m=cad.motoristas.find(x=>x.id===f.motoristaId), ps=m&&periodosFerias(m)||[]; const p=ps.find(p=>p.fechado&&p.faltam>0)||ps[ps.length-1]; if(p) f.periodo=p.ini; }
+  abrirModal({titulo:id?'Editar férias':'Lançar férias (descanso)',
+    desc:'Controle dos dias de descanso. É separado do pagamento: pagar férias em dinheiro não marca o descanso como feito.',
+    corpo:`<div class="fg">
+      <label class="field"><span>Motorista</span><select class="inp" name="mot" onchange="this.form.per.innerHTML=(window.__opsFer)(this.value)" required><option value="">Escolha…</option>${motsAce().map(m=>`<option value="${m.id}" ${m.id===f.motoristaId?'selected':''}>${esc(m.nome)}</option>`).join('')}</select></label>
+      <label class="field"><span>Período a que se refere</span><select class="inp" name="per">${f.motoristaId?ops(f.motoristaId):''}</select></label>
+      <label class="field"><span>Início</span><input class="inp" type="date" name="ini" value="${f.inicio}" onchange="const e=this.form.fim.value;if(e&&e>=this.value)this.form.dias.value=Math.round((new Date(e)-new Date(this.value))/864e5)+1"></label>
+      <label class="field"><span>Fim</span><input class="inp" type="date" name="fim" value="${f.fim}" onchange="const s=this.form.ini.value;if(s&&this.value>=s)this.form.dias.value=Math.round((new Date(this.value)-new Date(s))/864e5)+1"></label>
+      <label class="field"><span>Dias</span><input class="inp num" name="dias" inputmode="numeric" value="${f.dias}"></label>
+      <label class="field"><span>Situação</span><select class="inp" name="sit">${Object.entries(SIT_FER).map(([k,t])=>`<option value="${k}" ${f.situacao===k?'selected':''}>${t}</option>`).join('')}</select></label></div>
+      <div class="ajuda">Dá para dividir o período: lance cada parte separada (ex.: 20 dias agora e 10 depois). O cartão mostra quantos dias ainda faltam.</div>`,
+    extraFim:id?`<button type="button" class="btn danger" onclick="apagarFerias('${id}')">${I.lixo}Apagar</button>`:'',
+    aoConfirmar:fm=>{
+      const o={motoristaId:fm.mot.value, periodo:fm.per.value, inicio:fm.ini.value, fim:fm.fim.value, dias:int(fm.dias.value), situacao:fm.sit.value};
+      if(!o.motoristaId){ toast('Escolha o motorista.',true); return false; }
+      if(!o.periodo){ toast('Complete "férias contam desde" no cadastro do motorista para escolher o período.',true); return false; }
+      if(!o.inicio||!o.fim||o.fim<o.inicio){ toast('Confira as datas de início e fim.',true); return false; }
+      if(!(o.dias>0)){ toast('Informe os dias.',true); return false; }
+      const ja=soma(cad.ferias.filter(x=>x.motoristaId===o.motoristaId&&x.periodo===o.periodo&&x.id!==id),x=>num(x.dias));
+      if(ja+o.dias>30){ toast(`Esse período só tem ${30-ja} dia(s) sobrando.`,true); return false; }
+      if(id) Object.assign(cad.ferias.find(x=>x.id===id),o); else cad.ferias.push({id:uid(), criado:Date.now(), ...o});
+      salvar(); toast(`Férias salvas${30-ja-o.dias>0?` · faltam ${30-ja-o.dias} dia(s) desse período`:''}`);
+    }});
+  window.__opsFer=ops;
+}
+function apagarFerias(id){ confirmar('Apagar estas férias?','Os dias voltam a contar como não tirados.','Apagar',()=>{ cad.ferias=cad.ferias.filter(x=>x.id!==id); salvar(); toast('Férias apagadas'); }); }
+function formCfgAce(){
+  abrirModal({titulo:'Adicional de férias padrão', desc:'É o percentual que já vem escolhido ao adicionar um "Adicional de férias". Em cada item dá para trocar.',
+    corpo:`<label class="field"><span>Padrão</span><select class="inp" name="p" onchange="this.form.o.parentNode.style.display=this.value==='x'?'':'none'"><option value="30" ${cfgAce().adicional==='30'?'selected':''}>30%</option><option value="1/3" ${cfgAce().adicional==='1/3'?'selected':''}>1/3</option><option value="x" ${!['30','1/3'].includes(cfgAce().adicional)?'selected':''}>Outro</option></select></label>
+      <label class="field" style="${['30','1/3'].includes(cfgAce().adicional)?'display:none':''}"><span>Percentual</span><input class="inp num" name="o" value="${['30','1/3'].includes(cfgAce().adicional)?'':cfgAce().adicional}"></label>`,
+    aoConfirmar:f=>{ const v=f.p.value==='x'?String(num(f.o.value)):f.p.value; if(!(fatorPct(v)>0)){ toast('Informe o percentual.',true); return false; } cad.acertoCfg={...(cad.acertoCfg||{}), adicional:v}; salvar(); toast('Padrão salvo'); }});
+}
+
+/* ---------- PDFs ---------- */
+function pdfAcerto(id){
+  if(!window.jspdf){ toast('O gerador de PDF ainda não carregou. Tente de novo em instantes.',true); return; }
+  const a=(cad.acertos||[]).find(x=>x.id===id); if(!a) return;
+  const m=mot(a.motoristaId), {jsPDF}=window.jspdf, doc=new jsPDF({unit:'mm',format:'a4'});
+  const PW=210, ML=18, MR=192, tira=s=>tiraAc(String(s??'')), real=v=>'R$ '+(Number(v)||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+  doc.setFillColor(23,36,47); doc.rect(0,0,PW,26,'F');
+  doc.setTextColor(255,255,255); doc.setFont('times','bold'); doc.setFontSize(18); doc.text('Rodo W',ML,15);
+  doc.setFont('helvetica','normal'); doc.setFontSize(8.5); doc.text('Caminhoes e motoristas',ML,20.5);
+  doc.setFontSize(10); doc.text(tira('Folha de acerto · '+br(a.data)),MR,15,{align:'right'});
+  let y=38;
+  const nova=()=>{ if(y>272){ doc.addPage(); y=20; } };
+  doc.setTextColor(23,36,47); doc.setFont('helvetica','bold'); doc.setFontSize(13); doc.text(tira(m.nome),ML,y);
+  doc.setFont('helvetica','normal'); doc.setFontSize(9); doc.setTextColor(100,110,120);
+  doc.text(tira([m.admissao&&'Comecou em '+br(m.admissao), m.carteira&&'Carteira assinada em '+br(m.carteira), salCart(m,a.data)&&'Salario na carteira '+real(salCart(m,a.data))].filter(Boolean).join('  |  ')),ML,y+5.5);
+  doc.setFont('helvetica','bold'); doc.setFontSize(11); doc.setTextColor(23,36,47); doc.text(tira(tituloAce(a)),ML,y+13); y+=22;
+  const cols=[['Item',ML],['Periodo',ML+48],['Conta',ML+96],['Valor',MR]];
+  const cab=()=>{ doc.setFont('helvetica','bold'); doc.setFontSize(8); doc.setTextColor(29,90,122); cols.forEach(([t,x],i)=>doc.text(t.toUpperCase(),x,y,{align:i===3?'right':'left'})); y+=2; doc.setDrawColor(200,208,215); doc.line(ML,y,MR,y); y+=5; };
+  cab();
+  (a.itens||[]).forEach(i=>{ nova(); doc.setFont('helvetica','normal'); doc.setFontSize(9.5); doc.setTextColor(40,50,60);
+    doc.text(tira(TIPOS_ACE[i.tipo]+(i.desc?' - '+i.desc:'')).slice(0,30),cols[0][1],y);
+    doc.text(i.de?tira(br(i.de)+' a '+br(i.ate)):'',cols[1][1],y);
+    const conta=i.tipo==='outro'?'':`${real(i.salario)} / 12 x ${i.meses} mes(es)${i.tipo==='adicional'?' x '+pctTxt(i.pct):''}`;
+    doc.text(tira(conta),cols[2][1],y); doc.text(real(i.valor),MR,y,{align:'right'});
+    if(r2(i.valor)!==r2(i.calc)&&i.tipo!=='outro'){ y+=4; doc.setFontSize(7.5); doc.setTextColor(130,140,150); doc.text(tira('ajustado a mao (calculado: '+real(i.calc)+')'),cols[2][1],y); }
+    y+=6.5; });
+  const tot=(t,v,forte)=>{ nova(); doc.setFont('helvetica',forte?'bold':'normal'); doc.setFontSize(forte?11.5:10); doc.setTextColor(23,36,47); doc.text(tira(t),ML+96,y); doc.text(real(v),MR,y,{align:'right'}); y+=6.5; };
+  y+=1; doc.line(ML,y-4,MR,y-4);
+  tot('Total bruto',totalAce(a)); if(num(a.descontos)) tot('Descontos',-num(a.descontos)); tot('Total a pagar',liquidoAce(a),true);
+  y+=4;
+  if(a.soRegistro){ doc.setFont('helvetica','normal'); doc.setFontSize(9.5); doc.text('Pagamento ja feito (registro).',ML,y); y+=8; }
+  else { doc.setFont('helvetica','bold'); doc.setFontSize(9); doc.setTextColor(29,90,122); doc.text('PAGAMENTO',ML,y); y+=6;
+    (a.parcelas||[]).forEach((p,k)=>{ nova(); doc.setFont('helvetica','normal'); doc.setFontSize(9.5); doc.setTextColor(40,50,60);
+      doc.text(tira(`${k+1}a parcela - ${br(p.data)}${p.desc?' - '+p.desc:''}`),ML,y); doc.text(p.pago?'pago':'a pagar',ML+120,y); doc.text(real(p.valor),MR,y,{align:'right'}); y+=6; }); }
+  if(a.obs){ y+=3; nova(); doc.setFontSize(9); doc.setTextColor(100,110,120); const t=doc.splitTextToSize?doc.splitTextToSize(tira('Observacao: '+a.obs),MR-ML):[tira('Observacao: '+a.obs)]; doc.text(t,ML,y); y+=5*t.length; }
+  y=Math.max(y+20,240); if(y>272){ doc.addPage(); y=60; }
+  doc.setDrawColor(120,130,140); doc.line(ML,y,ML+60,y); doc.line(MR-80,y,MR,y);
+  doc.setFontSize(8.5); doc.setTextColor(100,110,120); doc.text('Data',ML,y+4.5); doc.text(tira('Assinatura de '+m.nome),MR-80,y+4.5);
+  doc.save(('acerto_'+tira(m.nome).toLowerCase().replace(/[^a-z0-9]+/g,'_')+'_'+a.data+'.pdf'));
+  toast('PDF baixado');
+}
+function pdfResumoAce(){
+  const ano=String(V.aAno||hoje().slice(0,4)), ms=motsAce().filter(m=>(cad.acertos||[]).some(a=>a.motoristaId===m.id));
+  if(!ms.length){ toast('Nenhum acerto lançado ainda.',true); return; }
+  const lin=ms.map(m=>{ const acs=cad.acertos.filter(a=>a.motoristaId===m.id), t=r2(soma(acs,liquidoAce)), p=r2(soma(acs,pagoAce)); return [m.nome, acs.length, t, p, r2(t-p)]; });
+  pdfTabelas({titulo:'Acertos (13o e ferias)', sub:'Resumo geral · todos os motoristas',
+    blocos:[{titulo:'Resumo por motorista', cols:[{t:'Motorista',tipo:'txt'},{t:'Acertos',tipo:'int'},{t:'Total',tipo:'brl'},{t:'Pago',tipo:'brl'},{t:'Em aberto',tipo:'brl'}], linhas:lin,
+      totais:[['Total',soma(lin,l=>l[1]),r2(soma(lin,l=>l[2])),r2(soma(lin,l=>l[3])),r2(soma(lin,l=>l[4]))]]},
+      {titulo:'Parcelas em aberto', cols:[{t:'Data',tipo:'txt'},{t:'Motorista',tipo:'txt'},{t:'Descricao',tipo:'txt',peso:2.2},{t:'Valor',tipo:'brl'}],
+       linhas:cad.acertos.filter(a=>!a.soRegistro).flatMap(a=>(a.parcelas||[]).map((p,k)=>({a,p,k}))).filter(x=>!x.p.pago).sort((x,y)=>x.p.data.localeCompare(y.p.data)).map(({a,p,k})=>[br(p.data),mot(a.motoristaId).nome,descParcela(a,k),p.valor])}]},
+    'acertos_resumo_'+hoje()+'.pdf');
+}
+
+/* ---------- importação por texto ---------- */
+const MODELO_IMP_ACE=`# Linhas começando com # são ignoradas. Campos separados por ;  (datas dd/mm/aaaa, valores 1.234,56)
+# MOTORISTA;nome;começou em;carteira assinada em;salário na carteira;férias contam desde   (campo vazio = não mexe)
+# SALARIO;nome;valor;a partir de        (histórico do salário na carteira)
+# ACERTO;nome;data;título;observação;só registrar (sim/não)
+# ITEM;tipo (13, ferias, adicional, outro);de;até;meses;salário;percentual (30, 1/3, 40…);valor;descrição
+# PARCELA;data;valor;pago (sim/não);descrição no caixa`;
+function formImportAce(){
+  abrirModal({titulo:'Importar cadastros e acertos', larg:'900px', ok:'Gravar',
+    desc:'Cole as linhas e confira a prévia antes de gravar. Campos vazios não mudam o que já está no cadastro.',
+    corpo:`<label class="field"><span>Linhas</span><textarea class="inp" name="txt" rows="10" style="font-family:ui-monospace,monospace;font-size:12.5px" oninput="previaImpAce(this.value)" placeholder="${esc(MODELO_IMP_ACE)}"></textarea></label><div id="aceImpPrev"></div>`,
+    aoConfirmar:()=>gravarImpAce()});
+}
+let IMPA=null;
+function achaMotNome(n){ const t=tiraAc(String(n||'').replace(/\(.*?\)/g,'')).toLowerCase().trim(); return cad.motoristas.find(m=>tiraAc(m.nome).toLowerCase().trim()===t)||cad.motoristas.find(m=>t&&tiraAc(m.nome).toLowerCase().startsWith(t.split(' ')[0])); }
+function lerImpAce(txt){
+  const R_={mots:[], acertos:[], erros:[]}; let atual=null;
+  const d=s=>{ s=(s||'').trim(); if(!s) return ''; const x=lerData(s,hoje().slice(0,4)); return x||null; };
+  String(txt||'').split(/\r?\n/).forEach((l,i)=>{ l=l.trim(); if(!l||l.startsWith('#')) return; const c=l.split(';').map(x=>x.trim()), k=c[0].toUpperCase(), ln=i+1;
+    const erro=t=>R_.erros.push(`Linha ${ln}: ${t}`);
+    if(k==='MOTORISTA'||k==='SALARIO'||k==='ACERTO'){
+      const m=achaMotNome(c[1]); if(!m){ erro(`motorista "${c[1]}" não encontrado`); if(k==='ACERTO') atual=null; return; }
+      if(k==='MOTORISTA'){ const o={m, admissao:d(c[2]), carteira:d(c[3]), sal:c[4]?r2(num(c[4])):0, feriasDesde:d(c[5])};
+        if([o.admissao,o.carteira,o.feriasDesde].includes(null)) return erro('data inválida'); R_.mots.push(o); }
+      else if(k==='SALARIO'){ const v=r2(num(c[2])), de=d(c[3]); if(!(v>0)||de===null) return erro('valor ou data inválidos');
+        let o=R_.mots.find(x=>x.m.id===m.id); if(!o){ o={m}; R_.mots.push(o); } (o.hist=o.hist||[]).push({valor:v, desde:de||''}); }
+      else { const dt=d(c[2]); if(!dt) { atual=null; return erro('data do acerto inválida'); }
+        atual={id:uid()+R_.acertos.length, motoristaId:m.id, m, data:dt, titulo:c[3]||'', obs:c[4]||'', soRegistro:/^s/i.test(c[5]||''), itens:[], parcelas:[], descontos:0, criado:Date.now()+R_.acertos.length}; R_.acertos.push(atual); }
+    } else if(k==='ITEM'||k==='PARCELA'){
+      if(!atual) return erro('item ou parcela sem ACERTO antes');
+      if(k==='ITEM'){ const tipo={'13':'13','13º':'13','ferias':'ferias','férias':'ferias','adicional':'adicional','outro':'outro'}[tiraAc(c[1]||'').toLowerCase()]||({'13o':'13'})[(c[1]||'').toLowerCase()];
+        if(!tipo) return erro(`tipo "${c[1]}" inválido`); const de=d(c[2]), ate=d(c[3]); if(de===null||ate===null) return erro('data inválida');
+        const it={id:uid()+atual.itens.length, tipo, de, ate, meses:int(c[4]), salario:r2(num(c[5])), pct:tipo==='adicional'?(c[6]==='1/3'?'1/3':String(num(c[6])||num(cfgAce().adicional)||30)):'', desc:c[8]||''};
+        it.calc=calcItem(it); it.valor=c[7]?r2(num(c[7])):it.calc; it.mesesSug=it.meses; atual.itens.push(it); }
+      else { const dt=d(c[1]); if(!dt) return erro('data da parcela inválida'); atual.parcelas.push({id:uid()+atual.parcelas.length, data:dt, valor:r2(num(c[2])), pago:/^s/i.test(c[3]||''), desc:c[4]||'', anexos:[]}); }
+    } else erro(`tipo de linha "${c[0]}" desconhecido`);
+  });
+  R_.acertos.forEach(a=>{ if(!a.itens.length) R_.erros.push(`Acerto de ${a.m.nome} em ${br(a.data)} sem itens`);
+    if(!a.soRegistro&&!a.parcelas.length) a.parcelas=[{id:uid(), data:a.data, valor:liquidoAce(a), pago:false, desc:'', anexos:[]}];
+    if(!a.soRegistro&&r2(soma(a.parcelas,p=>p.valor))!==liquidoAce(a)) R_.erros.push(`Acerto de ${a.m.nome} em ${br(a.data)}: parcelas (${brl(soma(a.parcelas,p=>p.valor))}) não batem com o total (${brl(liquidoAce(a))})`);
+    if(a.soRegistro) a.parcelas=[]; });
+  return R_;
+}
+function previaImpAce(txt){
+  IMPA=lerImpAce(txt); const el=$('aceImpPrev'); if(!el) return;
+  const muda=(o,campo,novo,nome)=>{ if(!novo) return ''; const v=o.m[campo]||''; return v===novo?'':`<div>${nome}: ${v?br(v):'<span class="muted">vazio</span>'} → <b>${br(novo)}</b>${campo==='admissao'?' <span class="muted">(o salário do mês de início fica proporcional)</span>':''}</div>`; };
+  el.innerHTML=`${IMPA.erros.length?`<div class="aviso"><div><b>${IMPA.erros.length} problema(s)</b>${IMPA.erros.map(esc).join('<br>')}</div></div>`:''}
+    ${IMPA.mots.length?`<div class="bloco-t">Cadastros</div>${IMPA.mots.map(o=>`<div class="panel" style="padding:10px 14px;margin:6px 0"><b>${esc(o.m.nome)}</b>${muda(o,'admissao',o.admissao,'Começou em')}${muda(o,'carteira',o.carteira,'Carteira')}${muda(o,'feriasDesde',o.feriasDesde,'Férias contam desde')}
+      ${o.hist?`<div>Salário na carteira: ${o.hist.map(h=>`${brl(h.valor)}${h.desde?' a partir de '+br(h.desde):''}`).join('; ')}</div>`:o.sal&&o.sal!==salCart(o.m)?`<div>Salário na carteira: <b>${brl(o.sal)}</b></div>`:''}</div>`).join('')}`:''}
+    ${IMPA.acertos.length?`<div class="bloco-t">Acertos (${IMPA.acertos.length}) · total ${brl(soma(IMPA.acertos,liquidoAce))}</div>${IMPA.acertos.map(a=>`<div class="panel" style="padding:10px 14px;margin:6px 0">
+      <div class="ln"><span><b>${esc(a.m.nome)}</b> · ${br(a.data)}${a.titulo?' · '+esc(a.titulo):''}${a.soRegistro?' <span class="tag t-mut">só registro</span>':''}</span><b class="money">${brl(liquidoAce(a))}</b></div>
+      ${a.itens.map(i=>`<div class="ln muted" style="font-size:13px"><span>${TIPOS_ACE[i.tipo]}${i.desc?' · '+esc(i.desc):''}${i.tipo!=='outro'?` · ${i.meses} mes(es) × ${brl(i.salario)}/12${i.tipo==='adicional'?' × '+pctTxt(i.pct):''}`:''}${r2(i.valor)!==r2(i.calc)?` · <b style="color:var(--amber)">ajustado à mão (calculado ${brl(i.calc)})</b>`:''}</span><span class="money">${brl(i.valor)}</span></div>`).join('')}
+      ${a.parcelas.map(p=>`<div class="ln" style="font-size:13px"><span>Parcela ${br(p.data)}${p.desc?' · '+esc(p.desc):''}${p.pago?' · pago':''}</span><span class="money">${brl(p.valor)}</span></div>`).join('')}
+      ${(()=>{ const sv=ACE; ACE=a; const c=conflitosAce(); ACE=sv; return c.map(t=>`<div class="aviso" style="margin:6px 0 0"><div><b>Período repetido</b>${esc(t)}</div></div>`).join(''); })()}</div>`).join('')}`:''}`;
+}
+function gravarImpAce(){
+  if(!IMPA||(!IMPA.mots.length&&!IMPA.acertos.length)){ toast('Cole as linhas primeiro.',true); return false; }
+  if(IMPA.erros.length){ toast('Corrija os problemas mostrados antes de gravar.',true); return false; }
+  IMPA.mots.forEach(o=>{ const m=cad.motoristas.find(x=>x.id===o.m.id);
+    if(o.admissao) m.admissao=o.admissao; if(o.carteira) m.carteira=o.carteira; if(o.feriasDesde) m.feriasDesde=o.feriasDesde;
+    if(o.hist) m.salCarteira=o.hist.slice().sort((a,b)=>(a.desde||'').localeCompare(b.desde||''));
+    else if(o.sal&&o.sal!==salCart(m)) m.salCarteira=[...(m.salCarteira||[]), {valor:o.sal, desde:(m.salCarteira||[]).length?hoje():''}]; });
+  cad.acertos=cad.acertos||[]; IMPA.acertos.forEach(a=>{ const {m,...o}=a; cad.acertos.push(o); });
+  salvar(); toast(`Gravado: ${IMPA.mots.length} cadastro(s) e ${IMPA.acertos.length} acerto(s)`); IMPA=null;
 }
 
 /* ========================== DOCUMENTOS ==========================
@@ -2422,13 +2912,18 @@ function copiarPix(id){
 }
 function formMot(id){
   const m=id?cad.motoristas.find(x=>x.id===id):{nome:'',fixo:0,ativo:true};
-  BEN=JSON.parse(JSON.stringify(m.beneficios||[]));
+  BEN=JSON.parse(JSON.stringify(m.beneficios||[])); SALC=JSON.parse(JSON.stringify(m.salCarteira||[])); if(!SALC.length) SALC=[{valor:'',desde:''}];
   abrirModal({titulo:id?'Editar motorista':'Novo motorista', larg:'640px',
     corpo:`<div class="fg"><label class="field"><span>Nome</span><input class="inp" name="nome" value="${esc(m.nome)}" required></label>
     <label class="field"><span>Tipo</span><select class="inp" name="remun" onchange="this.form.querySelector('[data-fixo]').textContent=this.value==='prolabore'?'Pró-labore mensal (R$, opcional)':'Salário fixo mensal (R$)'"><option value="salario" ${!ehPL(m)?'selected':''}>Motorista (salário)</option><option value="prolabore" ${ehPL(m)?'selected':''}>Sócio / dono (pró-labore)</option></select></label>
     <label class="field"><span data-fixo>${ehPL(m)?'Pró-labore mensal (R$, opcional)':'Salário fixo mensal (R$)'}</span><input class="inp num" name="fixo" inputmode="decimal" value="${fmtInp(m.fixo)}"></label>
     <label class="field"><span>Admissão (opcional)</span><input class="inp" type="date" name="adm" value="${esc(m.admissao||'')}"></label>
     <label class="field"><span>Desligamento</span><input class="inp" type="date" name="des" value="${esc(m.desligamento||'')}"></label>
+    ${ehPL(m)&&id?'':`<div class="field full bloco-t" style="margin:8px 0 0">Carteira, 13º e férias <span class="muted" style="font-weight:400;text-transform:none;letter-spacing:0">(usado só na aba Acertos e férias; não muda o holerite)</span></div>
+    <label class="field"><span>Carteira assinada em</span><input class="inp" type="date" name="cart" value="${esc(m.carteira||'')}" onchange="if(!this.form.ferd.value)this.form.ferd.value=this.value"></label>
+    <label class="field"><span>Férias contam desde</span><input class="inp" type="date" name="ferd" value="${esc(m.feriasDesde||m.carteira||'')}"></label>
+    <div class="field full"><span style="display:block;font-size:13px;font-weight:600;color:var(--ink2);margin-bottom:6px">Salário na carteira (R$)</span><div id="salCartList"></div>
+      <button type="button" class="btn sm sec" style="margin-top:6px" onclick="SALC.push({valor:'',desde:hoje()});desenharSalC()">${I.lancar}Novo valor (aumento)</button></div>`}
     <label class="field full"><span>Chave Pix para pagamento (opcional)</span><input class="inp" name="pix" value="${esc(m.pix||'')}" placeholder="CPF, celular, e-mail ou chave aleatória" autocomplete="off"></label>
     <label class="field full"><span>Observação (opcional)</span><textarea class="inp" name="obs" rows="2" placeholder="Ex.: Pix no nome da esposa, Banco do Brasil">${esc(m.obs||'')}</textarea></label></div>
     <div class="ajuda">No mês da admissão ou do desligamento o salário fixo sai proporcional aos dias. Depois do desligamento o motorista some das listas e do fluxo de caixa; o histórico continua guardado. Para cancelar um desligamento, apague a data.</div>
@@ -2444,11 +2939,21 @@ function formMot(id){
       if(bens.some(b=>!b.desc.trim()||num(b.valor)<=0)){ toast('Preencha descrição e valor de cada benefício ou desconto.',true); return false; }
       if(bens.some(b=>b.ate&&b.desde&&b.ate<b.desde)){ toast('O mês “até” não pode ser antes do “a partir de”.',true); return false; }
       if(f.adm.value&&f.des.value&&f.des.value<f.adm.value){ toast('O desligamento não pode ser antes da admissão.',true); return false; }
+      const salc=SALC.filter(x=>num(x.valor)>0).map(x=>({valor:r2(num(x.valor)), desde:x.desde||''})).sort((a,b)=>(a.desde||'').localeCompare(b.desde||''));
+      if(salc.filter(x=>!x.desde).length>1){ toast('Só o primeiro salário na carteira pode ficar sem "a partir de".',true); return false; }
       let anexos; try{ anexos=await salvarAnexos('motorista'); }catch(e){ return false; }
-      const o={nome, remun:f.remun.value, anexos, pix:f.pix.value.trim(), obs:f.obs.value.trim(), fixo:num(f.fixo.value), ativo:f.ativo.checked, admissao:f.adm.value, desligamento:f.des.value, beneficios:bens.map(b=>({id:b.id,desc:b.desc.trim(),valor:num(b.valor),tipo:b.tipo,desde:b.desde||'',ate:b.ate||''}))};
+      const extra=f.cart?{carteira:f.cart.value, feriasDesde:f.ferd.value, salCarteira:salc}:{};
+      const o={...extra, nome, remun:f.remun.value, anexos, pix:f.pix.value.trim(), obs:f.obs.value.trim(), fixo:num(f.fixo.value), ativo:f.ativo.checked, admissao:f.adm.value, desligamento:f.des.value, beneficios:bens.map(b=>({id:b.id,desc:b.desc.trim(),valor:num(b.valor),tipo:b.tipo,desde:b.desde||'',ate:b.ate||''}))};
       if(id) Object.assign(cad.motoristas.find(x=>x.id===id)||m,o); else cad.motoristas.push({id:uid(),...o});
       salvar(); toast('Motorista salvo'); }});
-  desenharBen();
+  desenharBen(); desenharSalC();
+}
+let SALC=[];
+function desenharSalC(){
+  const el=$('salCartList'); if(!el) return;
+  el.innerHTML=SALC.map((x,i)=>`<div class="benrow" style="grid-template-columns:1fr 1fr auto"><label><span>Valor</span><input class="inp num" inputmode="decimal" value="${fmtInp(x.valor)}" oninput="SALC[${i}].valor=this.value"></label>
+    <label><span>A partir de${i===0?' (opcional)':''}</span><input class="inp" type="date" value="${x.desde||''}" onchange="SALC[${i}].desde=this.value"></label>
+    <button type="button" class="icon-btn" title="Remover" onclick="SALC.splice(${i},1);if(!SALC.length)SALC.push({valor:'',desde:''});desenharSalC()">${I.lixo}</button></div>`).join('');
 }
 function desenharBen(){
   const el=$('benList'); if(!el) return;
@@ -2470,8 +2975,8 @@ function formDesligar(id){
 }
 function apagarMot(id){
   const m=cad.motoristas.find(x=>x.id===id); if(!m) return;
-  const usado=viagens.some(v=>v.motoristaId===id)||cad.lancs.some(l=>l.motoristaId===id);
-  if(usado){ abrirModal({titulo:'Não dá para apagar', desc:`${esc(m.nome)} tem viagens ou lançamentos gravados. Para tirar das listas, edite e desmarque “Ativo”.`, ok:'', cancelar:'Entendi'}); return; }
+  const usado=viagens.some(v=>v.motoristaId===id)||cad.lancs.some(l=>l.motoristaId===id)||(cad.acertos||[]).some(a=>a.motoristaId===id)||(cad.ferias||[]).some(f=>f.motoristaId===id);
+  if(usado){ abrirModal({titulo:'Não dá para apagar', desc:`${esc(m.nome)} tem viagens, lançamentos, acertos ou férias gravados. Para tirar das listas, edite e desmarque “Ativo”.`, ok:'', cancelar:'Entendi'}); return; }
   confirmar('Apagar '+esc(m.nome)+'?','O motorista sai do cadastro.','Apagar',()=>{ cad.motoristas=cad.motoristas.filter(x=>x.id!==id); salvar(); toast('Motorista apagado'); });
 }
 function formCam(id){
@@ -2509,13 +3014,13 @@ R.conta = () => `
     <div class="tools"><button class="btn sec" onclick="trocarSenha()">Trocar senha por e-mail</button><button class="btn danger" onclick="sair()">Sair</button></div></div>
   <div class="panel"><h2>Cópia de segurança</h2><p class="sub">Baixa um arquivo com motoristas, caminhões, lançamentos, viagens e gastos (sem as fotos). Guarde uma vez por mês.</p>
     <button class="btn" onclick="baixarBackup()">${I.pdf}Baixar cópia</button></div>
-  <div class="panel" style="border-color:var(--winebg)"><h2>Começar do zero</h2><p class="sub">Apaga todos os lançamentos para recomeçar: viagens, fotos das folhas, vales, faltas, folgas, comissões, receitas e descontos, fluxo de caixa (lançamentos e saldos), gastos de manutenção e documentos anexados. <b>Ficam:</b> motoristas (nome, salário fixo, benefícios, admissão/desligamento e documentos deles), caminhões e os dias de pagamento do caixa. Antes de apagar, o sistema baixa uma cópia de segurança.</p>
+  <div class="panel" style="border-color:var(--winebg)"><h2>Começar do zero</h2><p class="sub">Apaga todos os lançamentos para recomeçar: viagens, fotos das folhas, vales, faltas, folgas, comissões, receitas e descontos, fluxo de caixa (lançamentos e saldos), acertos de 13º e férias, férias lançadas, gastos de manutenção e documentos anexados. <b>Ficam:</b> motoristas (nome, salário fixo, benefícios, admissão/desligamento e documentos deles), caminhões e os dias de pagamento do caixa. Antes de apagar, o sistema baixa uma cópia de segurança.</p>
     <button class="btn danger" onclick="formLimpar()">${I.lixo}Apagar lançamentos e começar do zero</button></div>`;
 function baixarBackup(){ const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([JSON.stringify({gerado:new Date().toISOString(), cadastros:cad, viagens, manutencoes:gastos},null,1)],{type:'application/json'})); a.download='rodow-caminhoes-'+hoje()+'.json'; a.click(); toast('Cópia baixada'); }
 function formLimpar(){
-  const n={viagens:viagens.length, lancs:cad.lancs.length, caixa:cad.caixa.lancs.length, gastos:gastos.length};
+  const n={viagens:viagens.length, lancs:cad.lancs.length, caixa:cad.caixa.lancs.length, gastos:gastos.length, ace:(cad.acertos||[]).length, fer:(cad.ferias||[]).length};
   abrirModal({titulo:'Apagar todos os lançamentos?', ok:'Apagar tudo', perigo:true,
-    desc:`Vão ser apagados ${n.viagens} viagem(ns), ${n.lancs} vale(s)/falta(s)/folga(s)/comissão(ões)/avulso(s), ${n.caixa} lançamento(s) do fluxo de caixa, os saldos iniciais, ${n.gastos} gasto(s) de manutenção, as fotos das folhas e os documentos anexados a eles. Ficam os motoristas (com salário fixo, benefícios e documentos) e os caminhões. <b>Não dá para desfazer</b> pelo sistema; uma cópia de segurança vai ser baixada antes.`,
+    desc:`Vão ser apagados ${n.viagens} viagem(ns), ${n.lancs} vale(s)/falta(s)/folga(s)/comissão(ões)/avulso(s), ${n.caixa} lançamento(s) do fluxo de caixa, os saldos iniciais, ${n.ace} acerto(s) de 13º e férias, ${n.fer} férias lançada(s), ${n.gastos} gasto(s) de manutenção, as fotos das folhas e os documentos anexados a eles. Ficam os motoristas (com salário fixo, benefícios e documentos) e os caminhões. <b>Não dá para desfazer</b> pelo sistema; uma cópia de segurança vai ser baixada antes.`,
     corpo:`<label class="field"><span>Para confirmar, digite APAGAR</span><input class="inp" name="conf" autocomplete="off"></label>`,
     aoConfirmar:async f=>{
       if(f.conf.value.trim().toUpperCase()!=='APAGAR'){ toast('Digite APAGAR para confirmar.',true); return false; }
@@ -2533,7 +3038,7 @@ async function limparTudo(){
     if(n) await b.commit(); return tot;
   };
   // salva o cadastro limpo primeiro
-  cad.lancs=[]; cad.caixa={saldos:{}, lancs:[], config:cad.caixa.config||{}};
+  cad.lancs=[]; cad.caixa={saldos:{}, lancs:[], config:cad.caixa.config||{}}; cad.acertos=[]; cad.ferias=[];
   clearTimeout(salvando); pendente=true; await cadRef.set(JSON.parse(JSON.stringify(cad))); pendente=false;
   const t={};
   t.viagens=await apagarColecao('viagens');
