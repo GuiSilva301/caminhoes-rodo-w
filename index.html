@@ -22,6 +22,8 @@
 html,body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.5 "Manrope",system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
 button,input,select,textarea{font:inherit;color:inherit}
 :focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.cx-sec{margin-top:6px}.cx-sec h3{font-size:15px;margin:10px 0 8px;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}.cx-sec h3 .muted{font-size:13px;font-weight:500}
+.cx-pagos{margin-top:22px;padding-top:14px;border-top:2px solid var(--line)}.cx-pagos tbody tr[data-id]{opacity:.75}
 .cx-barra{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px}.cx-barra .inp{flex:1;min-width:200px;max-width:360px}
 tr.cx-hoje td{background:var(--amberbg)} tr.cx-hoje td:nth-child(3){font-weight:700} tr.cx-venc td{background:#fdf1f2}
 .btn.olho{padding-left:11px;padding-right:11px}
@@ -1497,12 +1499,12 @@ function caixaAutoTodos(ym){
 const ordKey = l => { const o=(cad.caixa.ordem||{})[l.id]; return o!==undefined&&o!==null ? o : tempo(l); };
 const ordCaixa = (a,b) => a.data.localeCompare(b.data) || ordKey(a)-ordKey(b);
 function arrastarCaixa(ev){
-  const tr=ev.target.closest('tr[data-id]'), tb=$('cxBody'); if(!tr||!tb) return;
+  const tr=ev.target.closest('tr[data-id]'), tb=tr&&tr.closest('tbody'); if(!tr||!tb) return;
   ev.preventDefault();
   const diaOrig=tr.dataset.dia; let alvo=null, antes=false, moveu=false, rolar=0, raf=null;
   window.ARRASTANDO=true; tr.classList.add('arrastando'); document.body.classList.add('arrastando-cx');
   const posicionar=(x,y)=>{
-    const el=document.elementFromPoint(x,y), t=el&&el.closest('#cxBody tr[data-id]');
+    const el=document.elementFromPoint(x,y), t=el&&el.closest('tr[data-id]'); if(t&&t.parentNode!==tb) return;
     if(!t||t===tr) return;
     const r=t.getBoundingClientRect(); antes=y<r.top+r.height/2; alvo=t; moveu=true;
     tb.insertBefore(tr, antes?t:t.nextSibling);
@@ -1554,12 +1556,18 @@ function ordemCaixa(desc){ try{ localStorage.setItem('rodow_cx_ordem',desc?'desc
 function filtrarCaixa(){
   const q=tiraAc(String(V.cxBusca||'')).toLowerCase().trim(), dig=q.replace(/[^\d]/g,''), soNum=q&&/^[\d.,\sr$]+$/.test(q);
   let n=0;
-  document.querySelectorAll('#cxBody tr[data-id]').forEach(tr=>{
+  document.querySelectorAll('.cxtab tbody tr[data-id]').forEach(tr=>{
     const ok=!q||(soNum?(dig&&tr.dataset.valor.includes(dig.replace(/^0+/,''))):tr.dataset.busca.includes(q));
     tr.style.display=ok?'':'none'; if(ok) n++; });
-  const ini=document.querySelector('#cxBody tr.cx-ini'); if(ini) ini.style.display=q?'none':'';
+  document.querySelectorAll('.cxtab tr.cx-ini').forEach(ini=>ini.style.display=q?'none':'');
   const v=$('cxNada'); if(v) v.style.display=q&&!n?'':'none';
 }
+function linhaCx(l,sd,hj){ const hojeP=!l.pago&&l.tipo!=='entrada'&&l.data===hj, venc=!l.pago&&l.tipo!=='entrada'&&l.data<hj;
+  return `<tr data-id="${esc(l.id)}" data-dia="${l.data}" data-busca="${esc(tiraAc(l.desc+' '+(vincDe(l).motoristaId?mot(vincDe(l).motoristaId).nome:'')+' '+(vincDe(l).placa||'')).toLowerCase())}" data-valor="${Math.round(num(l.valor)*100)}" class="${hojeP?'cx-hoje':venc?'cx-venc':''}"><td class="dh"><span class="alca" title="Arraste para mudar a ordem" onpointerdown="arrastarCaixa(event)">${I.alca}</span></td><td>${brCurto(l.data)}${hojeP?'<div class="hide-m"><span class="tag t-warn">pagar hoje</span></div>':venc?'<div class="hide-m"><span class="tag t-bad">vencido</span></div>':''}</td><td style="cursor:pointer" onclick="${l.auto?`abrirAuto('${l.id}')`:`formCaixa('${l.id}')`}">${esc(l.desc)}${vincTags(l)}${l.ref&&!l.auto?` <span class="tag t-mut">ref. ${refTxt(l.ref)}</span>`:''}${clipBtn(l.anexos)}${l.auto?` <span class="tag t-acc">${l.auto==='vale'?'dos vales':l.auto==='comissao'?'comissão':'do fechamento'}</span>`:''}${l.ajustado?` <span class="tag t-warn" title="Holerite: ${brl(l.valorHolerite)}">ajustado no caixa</span>`:''}${l.pago?` <span class="tag t-ok nc">${l.tipo==='entrada'?'recebido':'pago'}</span>`:''}${l.obsAjuste?`<div class="muted" style="font-size:12px">${esc(l.obsAjuste)}</div>`:''}<div class="mob money ${l.tipo==='entrada'?'pos':'neg'}" style="font-size:13px">${l.tipo==='entrada'?'+':'−'}${brl(l.valor)}</div></td>
+      <td class="n money hide-m ${l.tipo==='entrada'?'pos':'neg'}">${l.tipo==='entrada'?'+':'−'}${brl(l.valor)}</td>
+      <td class="n money ${sd<0?'neg':''}"><b>${brl(sd)}</b></td>
+      <td class="hide-m"><label style="display:inline-flex;gap:6px;align-items:center;cursor:pointer;font-size:13px"><input type="checkbox" class="chk" ${l.pago?'checked':''} onchange="marcarPago('${l.id}',this.checked)">${l.tipo==='entrada'?'recebido':'pago'}</label></td>
+      <td class="act hide-m">${l.auto?`<button class="icon-btn" title="Alterar no caixa" onclick="abrirAuto('${l.id}')">${I.editar}</button><button class="icon-btn" title="Tirar do caixa" onclick="tirarAuto('${l.id}')">${I.lixo}</button>`:`<button class="icon-btn" title="Editar" onclick="formCaixa('${l.id}')">${I.editar}</button><button class="icon-btn" title="Apagar" onclick="apagarCaixa('${l.id}')">${I.lixo}</button>`}</td></tr>`; }
 R.caixa = () => {
   const ym=V.mes, c=caixaMes(ym), ant=somaMes(ym,-1), cAnt=caixaMes(ant);
   const podePuxar=!c.temInicio && (cAnt.temInicio||cAnt.linhas.length);
@@ -1569,6 +1577,7 @@ R.caixa = () => {
     <div class="tools">${botaoOlho()}${seletorMes()}<button class="btn" onclick="formCaixa()">${I.lancar}Novo lançamento</button></div></div>
   ${!c.temInicio?`<div class="aviso info"><div><b>Informe o saldo do começo do mês</b>Quanto tinha na conta no dia 1º de ${mesNome(ym)}. <button class="link" onclick="formSaldo()">Informar saldo inicial</button>${podePuxar?` · <button class="link" onclick="usarSaldoAnterior()">Usar o saldo final de ${MESES[+ant.slice(5)-1]} (${brl(cAnt.fim)})</button>`:''}</div></div>`:''}
   ${painelVencimentos()}
+  ${(()=>{ const n=cad.caixa.lancs.filter(l=>l.tipo==='entrada'&&!l.ref).length; return n?`<div class="aviso info"><div><b>${n} recebimento(s) sem o mês trabalhado</b>Para o faturamento de cada caminhão contar no mês em que ele trabalhou. <button class="link" onclick="formRefsCaixa()">Escolher agora</button></div></div>`:''; })()}
   ${falta?`<div class="aviso" style="background:var(--winebg);color:#6d1d27"><div><b>Vai faltar dinheiro em ${br(c.menor.data)}</b>O saldo chega a ${brl(c.menor.saldo)}. É preciso ter mais ${brl(-c.menor.saldo)} na conta até esse dia.</div></div>`:''}
   <div class="saldos2">
     <div class="sd ${c.atual<0?'neg':''}"><div class="l">${ym===mesAtual()?'Tenho agora':ym<mesAtual()?'Fiquei com (pelo que foi pago)':'Com o que já está pago'}</div><div class="v money">${brl(c.atual)}</div>
@@ -1586,16 +1595,19 @@ R.caixa = () => {
   <div class="panel">${c.linhas.length?`<div class="cx-barra"><input class="inp" id="cxBusca" type="search" placeholder="Pesquisar por nome ou valor…" value="${esc(V.cxBusca||'')}" oninput="V.cxBusca=this.value;filtrarCaixa()" aria-label="Pesquisar no fluxo de caixa">
       <div class="seg" role="group" aria-label="Ordem"><button class="${cxDesc()?'':'on'}" onclick="ordemCaixa(false)" title="Do dia 1 para o fim do mês">Dia 1 → 31 ↓</button><button class="${cxDesc()?'on':''}" onclick="ordemCaixa(true)" title="Do fim do mês para o dia 1">Dia 31 → 1 ↑</button></div></div>
     <div class="vazio" id="cxNada" style="display:none">Nada encontrado com essa pesquisa.</div>
-    <div class="tw"><table class="cxtab"><thead><tr><th class="dh"></th><th>Dia</th><th>Descrição</th><th class="n hide-m">Valor</th><th class="n">Saldo</th><th class="hide-m">Pago</th><th class="hide-m"></th></tr></thead><tbody id="cxBody">
-    ${(()=>{ const ini=`<tr class="cx-ini"><td class="dh"></td><td class="muted">01/${ym.slice(5)}</td><td class="muted">Começo do mês</td><td class="hide-m"></td><td class="n money">${brl(c.inicio)}</td><td class="hide-m"></td><td class="hide-m"></td></tr>`, hj=hoje();
-    const rows=c.linhas.map(l=>{ const hojeP=!l.pago&&l.tipo!=='entrada'&&l.data===hj, venc=!l.pago&&l.tipo!=='entrada'&&l.data<hj;
-      return `<tr data-id="${esc(l.id)}" data-dia="${l.data}" data-busca="${esc(tiraAc(l.desc+' '+(vincDe(l).motoristaId?mot(vincDe(l).motoristaId).nome:'')+' '+(vincDe(l).placa||'')).toLowerCase())}" data-valor="${Math.round(num(l.valor)*100)}" class="${hojeP?'cx-hoje':venc?'cx-venc':''}"${l.pago?' style="opacity:.6"':''}><td class="dh"><span class="alca" title="Arraste para mudar a ordem" onpointerdown="arrastarCaixa(event)">${I.alca}</span></td><td>${brCurto(l.data)}${hojeP?'<div class="hide-m"><span class="tag t-warn">pagar hoje</span></div>':venc?'<div class="hide-m"><span class="tag t-bad">vencido</span></div>':''}</td><td style="cursor:pointer" onclick="${l.auto?`abrirAuto('${l.id}')`:`formCaixa('${l.id}')`}">${esc(l.desc)}${vincTags(l)}${l.ref&&!l.auto?` <span class="tag t-mut">ref. ${refTxt(l.ref)}</span>`:''}${clipBtn(l.anexos)}${l.auto?` <span class="tag t-acc">${l.auto==='vale'?'dos vales':l.auto==='comissao'?'comissão':'do fechamento'}</span>`:''}${l.ajustado?` <span class="tag t-warn" title="Holerite: ${brl(l.valorHolerite)}">ajustado no caixa</span>`:''}${l.pago?` <span class="tag t-ok nc">${l.tipo==='entrada'?'recebido':'pago'}</span>`:''}${l.obsAjuste?`<div class="muted" style="font-size:12px">${esc(l.obsAjuste)}</div>`:''}<div class="mob money ${l.tipo==='entrada'?'pos':'neg'}" style="font-size:13px">${l.tipo==='entrada'?'+':'−'}${brl(l.valor)}</div></td>
-      <td class="n money hide-m ${l.tipo==='entrada'?'pos':'neg'}">${l.tipo==='entrada'?'+':'−'}${brl(l.valor)}</td>
-      <td class="n money ${l.saldo<0?'neg':''}"><b>${brl(l.saldo)}</b></td>
-      <td class="hide-m"><label style="display:inline-flex;gap:6px;align-items:center;cursor:pointer;font-size:13px"><input type="checkbox" class="chk" ${l.pago?'checked':''} onchange="marcarPago('${l.id}',this.checked)">${l.tipo==='entrada'?'recebido':'pago'}</label></td>
-      <td class="act hide-m">${l.auto?`<button class="icon-btn" title="Alterar no caixa" onclick="abrirAuto('${l.id}')">${I.editar}</button><button class="icon-btn" title="Tirar do caixa" onclick="tirarAuto('${l.id}')">${I.lixo}</button>`:`<button class="icon-btn" title="Editar" onclick="formCaixa('${l.id}')">${I.editar}</button><button class="icon-btn" title="Apagar" onclick="apagarCaixa('${l.id}')">${I.lixo}</button>`}</td></tr>`; });
-    return cxDesc()?[...rows.reverse(), ini].join(''):[ini, ...rows].join(''); })()}
-    </tbody></table></div><div class="ajuda mob">Toque na descrição para editar, marcar como pago ou apagar (inclusive os automáticos).</div>`
+    ${(()=>{ const hj=hoje(), cab=t=>`<thead><tr><th class="dh"></th><th>Dia</th><th>Descrição</th><th class="n hide-m">Valor</th><th class="n">${t}</th><th class="hide-m">Pago</th><th class="hide-m"></th></tr></thead>`;
+      const ord=a=>cxDesc()?a.slice().reverse():a;
+      const pend=c.linhas.filter(l=>!l.pago), pagos=c.linhas.filter(l=>l.pago);
+      let sp=c.atual; const rp=pend.map(l=>{ sp=r2(sp+(l.tipo==='entrada'?1:-1)*num(l.valor)); return linhaCx(l,sp,hj); });
+      let sr=num(c.inicio); const rr=pagos.map(l=>{ sr=r2(sr+(l.tipo==='entrada'?1:-1)*num(l.valor)); return linhaCx(l,sr,hj); });
+      const iniP=`<tr class="cx-ini"><td class="dh"></td><td class="muted">hoje</td><td class="muted">${ym<mesAtual()?'Saldo com o que já foi pago':'Tenho agora (já pago)'}</td><td class="hide-m"></td><td class="n money">${brl(c.atual)}</td><td class="hide-m"></td><td class="hide-m"></td></tr>`;
+      const iniR=`<tr class="cx-ini"><td class="dh"></td><td class="muted">01/${ym.slice(5)}</td><td class="muted">Começo do mês</td><td class="hide-m"></td><td class="n money">${brl(c.inicio)}</td><td class="hide-m"></td><td class="hide-m"></td></tr>`;
+      const corpo=(ini,rows)=>cxDesc()?[...ord(rows),ini].join(''):[ini,...rows].join('');
+      return `<div class="cx-sec"><h3>A pagar e a receber <span class="muted">${pend.length} · sai ${brl(c.aPagar)}${c.aReceber?' · entra '+brl(c.aReceber):''}</span></h3>
+        ${pend.length?`<div class="tw"><table class="cxtab">${cab('Vou ter')}<tbody id="cxBody">${corpo(iniP,rp)}</tbody></table></div>`:'<div class="muted" style="padding:8px 0">Nada pendente neste mês.</div>'}</div>
+      <div class="cx-sec cx-pagos"><h3>Já pago e recebido <span class="muted">${pagos.length} · saiu ${brl(r2(c.sai-c.aPagar))} · entrou ${brl(r2(c.ent-c.aReceber))}</span></h3>
+        ${pagos.length?`<div class="tw"><table class="cxtab">${cab('Saldo')}<tbody id="cxBodyPg">${corpo(iniR,rr)}</tbody></table></div>`:'<div class="muted" style="padding:8px 0">Nada pago ainda neste mês.</div>'}</div>`; })()}
+    <div class="ajuda mob">Toque na descrição para editar, marcar como pago ou apagar (inclusive os automáticos).</div>`
     :`<div class="vazio">Nenhum lançamento em ${mesNome(ym)}.<br><button class="btn" onclick="formCaixa()">Lançar uma conta a pagar ou a receber</button></div>`}
   </div>
   ${(()=>{ const o=cad.caixa.ocultos||{}, n=caixaAuto(ym,true).filter(l=>o[l.id]).length; return n?`<div class="ajuda" style="margin-top:10px">${n} lançamento(s) automático(s) tirado(s) deste mês. <button class="link" onclick="trazerAutos()">Trazer de volta</button></div>`:''; })()}
@@ -1676,15 +1688,35 @@ function soltarManut(ids){
     if(resto) resto.manutIds=l.manutIds;
   });
 }
+/* "Referente ao mês": recebimento sugere o mês anterior; pagamento fica vazio (= mesmo mês) */
+function sugerirRefCx(f){
+  if(!f||!f.ref) return; const ent=f.tipo.value==='entrada', aj=$('cxRefAj');
+  if(aj) aj.textContent=ent?'O faturamento do caminhão conta neste mês. Já vem com o mês anterior ao recebimento; troque se for diferente.':'Opcional. Vazio = o mesmo mês do pagamento.';
+  if(f.ref.dataset.mexeu) return;
+  f.ref.value=ent&&f.data.value?somaMes(f.data.value.slice(0,7),-1):'';
+}
+/* Mês em que o lançamento conta para o resultado (mês trabalhado) */
+const mesCompet = l => l.ref || String(l.data||'').slice(0,7);
+const refTxtCurto = ym => MESES[+ym.slice(5)-1].slice(0,3).toLowerCase()+'/'+ym.slice(2,4);
+function formRefsCaixa(){
+  const ls=cad.caixa.lancs.filter(l=>l.tipo==='entrada'&&!l.ref).sort((a,b)=>a.data.localeCompare(b.data));
+  if(!ls.length){ toast('Todos os recebimentos já têm o mês trabalhado.'); return; }
+  abrirModal({titulo:'Em que mês foi trabalhado?', larg:'640px', ok:'Salvar',
+    desc:'Recebimentos lançados antes do campo “Referente ao mês”. Escolha o mês em que o caminhão trabalhou para ganhar esse dinheiro. Até você escolher, eles contam no mês em que foram recebidos.',
+    corpo:ls.map(l=>{ const m=l.data.slice(0,7), a=somaMes(m,-1); return `<div class="ln" style="display:flex;gap:10px;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line)">
+      <span style="min-width:0"><b>${esc(l.desc)}</b><br><span class="muted" style="font-size:13px">recebido em ${br(l.data)} · ${brl(l.valor)}</span></span>
+      <select class="inp" style="width:auto" name="r_${esc(l.id)}"><option value="${a}" selected>${mesNomeCap(a)}</option><option value="${m}">${mesNomeCap(m)}</option><option value="${somaMes(m,-2)}">${mesNomeCap(somaMes(m,-2))}</option></select></div>`; }).join(''),
+    aoConfirmar:f=>{ ls.forEach(l=>{ const x=f.elements['r_'+l.id]; if(x&&x.value) l.ref=x.value; }); salvar(); toast(ls.length+' recebimento(s) com o mês trabalhado'); }});
+}
 function formCaixa(id){
   const l=id?cad.caixa.lancs.find(x=>x.id===id):{tipo:'saida', data:noMes(hoje(),V.mes)?hoje():V.mes+'-01', desc:'', valor:0, pago:V.mes<mesAtual()};
   if(!l) return;
   abrirModal({titulo:id?'Editar lançamento':'Novo lançamento no caixa',
     corpo:`<input type="hidden" name="tipo" value="${l.tipo}">
-    <div class="seg" id="segCx" style="margin-top:8px"><button type="button" class="${l.tipo!=='entrada'?'on':''}" onclick="this.form.tipo.value='saida';$('cxManutBox').style.display='';[...this.parentNode.children].forEach(b=>b.classList.toggle('on',b===this))">Vou pagar</button><button type="button" class="${l.tipo==='entrada'?'on':''}" onclick="this.form.tipo.value='entrada';$('cxManutBox').style.display='none';[...this.parentNode.children].forEach(b=>b.classList.toggle('on',b===this))">Vou receber</button></div>
+    <div class="seg" id="segCx" style="margin-top:8px"><button type="button" class="${l.tipo!=='entrada'?'on':''}" onclick="this.form.tipo.value='saida';$('cxManutBox').style.display='';sugerirRefCx(this.form);[...this.parentNode.children].forEach(b=>b.classList.toggle('on',b===this))">Vou pagar</button><button type="button" class="${l.tipo==='entrada'?'on':''}" onclick="this.form.tipo.value='entrada';$('cxManutBox').style.display='none';sugerirRefCx(this.form);[...this.parentNode.children].forEach(b=>b.classList.toggle('on',b===this))">Vou receber</button></div>
     <div class="fg">
       <label class="field full"><span>Descrição</span><input class="inp" name="desc" value="${esc(l.desc)}" placeholder="Ex.: parcela do caminhão, salários, frete da Calp" required></label>
-      <label class="field"><span>Dia</span><input class="inp" type="date" name="data" value="${esc(l.data)}" required ${id?'':`onchange="this.form.pago.checked=this.value.slice(0,7)<mesAtual()"`}></label>
+      <label class="field"><span>Dia</span><input class="inp" type="date" name="data" value="${esc(l.data)}" required onchange="${id?'':'this.form.pago.checked=this.value.slice(0,7)<mesAtual();'}sugerirRefCx(this.form)"></label>
       <label class="field"><span id="cxValLbl">Valor (R$)</span><input class="inp num" name="valor" inputmode="decimal" value="${fmtInp(l.valor)}" required oninput="prevParc()"></label>
       ${(()=>{ const v=vincDe(l); return `
       <div class="field" id="cxUmCam" style="${(l.rateio||[]).length?'display:none':''}"><span style="display:block;font-size:13px;font-weight:600;color:var(--ink2);margin-bottom:6px">Caminhão (opcional)</span><select class="inp" name="vPlaca" onchange="calcDesc()"><option value="">—</option>${optsPlaca(v.placa||'')}</select>
@@ -1693,7 +1725,7 @@ function formCaixa(id){
       <div class="field full" id="cxRateio"></div>
       <div class="field full" id="cxDesc"></div>
       <label class="field full"><span>Outra referência (opcional)</span><input class="inp" name="vTxt" value="${esc(v.texto||'')}" placeholder="Ex.: fazenda, cooperativa, aluguel"></label>`; })()}
-      <label class="field full"><span>Mês de referência (opcional)</span><input class="inp" type="month" name="ref" value="${esc(l.ref||'')}"><span class="ajuda" style="display:block;font-weight:400">Ex.: pagamento feito em novembro referente ao trabalho de outubro.</span></label>
+      <label class="field full"><span>Referente ao mês (mês trabalhado)</span><input class="inp" type="month" name="ref" value="${esc(l.ref||'')}" ${l.ref?'data-mexeu="1"':''} onchange="this.dataset.mexeu=1"><span class="ajuda" style="display:block;font-weight:400" id="cxRefAj">${l.tipo==='entrada'?'O faturamento do caminhão conta neste mês. Já vem com o mês anterior ao recebimento; troque se for diferente.':'Opcional. Vazio = o mesmo mês do pagamento.'}</span></label>
     </div>
     ${l.parcela?`<div class="ajuda" style="margin:4px 0 10px">Parcela <b>${l.parcela.n} de ${l.parcela.de}</b>. Mudar aqui altera só esta parcela.</div>`:`
     <div class="fg" style="margin-top:4px">
@@ -1952,7 +1984,7 @@ function copiarCaixa(){
    e a mesma estrutura vira tabela na tela, PDF e planilha (CSV para Excel).
    =================================================================== */
 const REL_TIPOS = [
-  {id:'caminhao', nome:'Gastos e receitas por caminhão', desc:'Manutenção, gastos e receitas do caixa ligados a cada caminhão (inclui gastos divididos) e viagens/km.', filtro:'placa'},
+  {id:'caminhao', nome:'Resultado por caminhão', desc:'Faturamento no mês trabalhado, manutenção e gastos ligados a cada caminhão, viagens e km.', filtro:'placa'},
   {id:'motorista', nome:'Pagamentos por motorista', desc:'O que saiu do caixa para cada motorista: salário, comissões, viagens extras, vales e outros gastos ligados a ele.', filtro:'mot'},
   {id:'salarios', nome:'Salários (holerites)', desc:'Fechamento de cada mês: fixo, extras, comissões, receitas, descontos e líquido de cada motorista.', filtro:'mot'},
   {id:'vales', nome:'Vales (adiantamentos)', desc:'Todos os vales do período, com o total de cada motorista.', filtro:'mot'},
@@ -1998,14 +2030,19 @@ const dec = v => (Number(v)||0).toLocaleString('pt-BR',{maximumFractionDigits:2}
 const nomePl = p => fmtPlaca(p);
 function somaColunas(linhas, cols){ return cols.map((c,i)=>i===0?'Total':c.tipo==='txt'?'':r2(soma(linhas,l=>l[i]))); }
 function linhasCaixaPeriodo(){ return mesesEntre(REL.de,REL.ate).flatMap(m=>caixaMes(m).linhas); }
+/* Lançamentos pelo mês trabalhado ("Referente ao mês"); sem referência, conta no mês do pagamento */
+function linhasCompet(de,ate){
+  const vistos=new Set();
+  return mesesEntre(somaMes(de,-3),somaMes(ate,4)).flatMap(m=>caixaMes(m).linhas).filter(l=>{ const c=mesCompet(l); if(c<de||c>ate||vistos.has(l.id)) return false; vistos.add(l.id); return true; });
+}
 function gerarRelatorio(){
   const de=REL.de, ate=REL.ate, per=de===ate?mesNome(de):`${mesNome(de)} a ${mesNome(ate)}`;
   const fMot=REL.mot, fPl=REL.placa, filtroTxt=[fMot?'Motorista: '+mot(fMot).nome:'', fPl?'Caminhão: '+fmtPlaca(fPl):''].filter(Boolean).join(' · ');
   const sub=per+(filtroTxt?' · '+filtroTxt:'');
   const T=REL_TIPOS.find(t=>t.id===REL.tipo);
   if(REL.tipo==='caminhao'){
-    const cols=[{t:'Caminhão',tipo:'txt'},{t:'Viagens',tipo:'int'},{t:'Km',tipo:'int'},{t:'Receitas (caixa)',tipo:'brl'},{t:'Manutenção',tipo:'brl'},{t:'Outros gastos (caixa)',tipo:'brl'},{t:'Resultado',tipo:'brl'}];
-    const cx=linhasCaixaPeriodo(), placas=cad.caminhoes.filter(c=>!fPl||normPlaca(c.placa)===normPlaca(fPl));
+    const cols=[{t:'Caminhão',tipo:'txt'},{t:'Viagens',tipo:'int'},{t:'Km',tipo:'int'},{t:'Faturamento',tipo:'brl'},{t:'Manutenção',tipo:'brl'},{t:'Outros gastos',tipo:'brl'},{t:'Resultado',tipo:'brl'}];
+    const cx=linhasCompet(de,ate), placas=cad.caminhoes.filter(c=>!fPl||normPlaca(c.placa)===normPlaca(fPl));
     const linhas=placas.map(c=>{ const p=normPlaca(c.placa);
       const vs=viagens.filter(v=>normPlaca(v.placa)===p&&naFaixa(v.data,de,ate));
       const man=soma(gastos.filter(g=>normPlaca(g.placa)===p&&naFaixa(g.data,de,ate)),g=>g.valor);
@@ -2013,7 +2050,7 @@ function gerarRelatorio(){
       cx.forEach(l=>partesLanc(l).filter(x=>x.placa&&normPlaca(x.placa)===p).forEach(x=>{ rec+=x.ent; out+=x.sai; }));
       return [c.placa+' ('+tipoNome(c.tipo)+')', vs.length, soma(vs,v=>v.km), r2(rec), r2(man), r2(out), r2(rec-man-out)]; }).filter(l=>l[1]||l[3]||l[4]||l[5]);
     return {titulo:T.nome, sub, cols, linhas, total:linhas.length>1?somaColunas(linhas,cols):null,
-      nota:'Manutenção vem da aba Manutenção; receitas e outros gastos vêm do fluxo de caixa (lançamentos ligados ao caminhão, inclusive a parte de cada um nos lançamentos divididos; descontos de um recebimento ligados ao caminhão entram em outros gastos). Se um mesmo gasto foi lançado nas duas abas, ele aparece duas vezes.'};
+      nota:'Pelo mês trabalhado: cada recebimento conta no mês do campo “Referente ao mês” (o acerto da Calp recebido em dezembro conta em novembro, se estiver assim). Lançamentos sem esse campo contam no mês do pagamento.'+(cad.caixa.lancs.some(l=>l.tipo==='entrada'&&!l.ref)?' Atenção: há recebimentos sem o mês trabalhado; escolha em Fluxo de caixa.':'')+' Manutenção vem da aba Manutenção; faturamento e outros gastos vêm do fluxo de caixa (lançamentos ligados ao caminhão, inclusive a parte de cada um nos lançamentos divididos; descontos de um recebimento ligados ao caminhão entram em outros gastos). Se um mesmo gasto foi lançado nas duas abas, ele aparece duas vezes.'};
   }
   if(REL.tipo==='motorista'){
     const cols=[{t:'Motorista',tipo:'txt'},{t:'Salário',tipo:'brl'},{t:'Comissões',tipo:'brl'},{t:'Viagens extras',tipo:'brl'},{t:'Vales',tipo:'brl'},{t:'Outros gastos ligados',tipo:'brl'},{t:'Total pago',tipo:'brl'}];
