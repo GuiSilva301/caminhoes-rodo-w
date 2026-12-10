@@ -2335,8 +2335,11 @@ function custoMotoristas(de, ate){
     const r=calcMes(m.id,ym), valor=r2(r.bruto-r.totFaltas); if(!(valor>0)) return;
     const vs=viagens.filter(v=>v.motoristaId===m.id&&noMes(v.data,ym)&&normPlaca(v.placa));
     if(!vs.length){ semViagem.push({m, ym, valor}); return; }
-    const cont={}; vs.forEach(v=>{ const P=normPlaca(v.placa); cont[P]=(cont[P]||0)+1; });
-    Object.entries(cont).forEach(([P,n])=>{ const x=porPlaca[P]=porPlaca[P]||{total:0, mots:{}}; const val=valor*n/vs.length; x.total+=val; const mm=x.mots[m.id]=x.mots[m.id]||{valor:0,n:0}; mm.valor+=val; mm.n+=n; });
+    // peso de cada viagem: com regra de comissão por km, km × R$/km do toco ou truck; sem regra, cada viagem pesa igual
+    const g=regraKmDe(m,ym), ex=v=>eixoDe(v.placa)||(num(v.carga)>12000?'truck':'toco');
+    const peso=v=>g?num(v.km)*num(ex(v)==='truck'?g.truck:g.toco):1, totP=soma(vs,peso)||0, pz=totP>0?peso:()=>1, tot=totP>0?totP:vs.length;
+    const cont={}; vs.forEach(v=>{ const P=normPlaca(v.placa); cont[P]=cont[P]||{n:0,p:0}; cont[P].n++; cont[P].p+=pz(v); });
+    Object.entries(cont).forEach(([P,c])=>{ const x=porPlaca[P]=porPlaca[P]||{total:0, mots:{}}; const val=valor*c.p/tot; x.total+=val; const mm=x.mots[m.id]=x.mots[m.id]||{valor:0,n:0}; mm.valor+=val; mm.n+=c.n; });
   }));
   Object.values(porPlaca).forEach(x=>{ x.total=r2(x.total); Object.values(x.mots).forEach(m=>m.valor=r2(m.valor)); });
   return {porPlaca, semViagem};
@@ -2390,7 +2393,7 @@ R.frota = () => {
     <div class="tw"><table><thead><tr><th>Caminhão</th><th class="n hide-m">Viagens</th><th class="n hide-m">Km</th><th class="n">Faturamento</th><th class="n hide-m">Despesas</th><th class="n">Motoristas</th><th class="n">Resultado</th><th class="n hide-m">Por km</th></tr></thead>
     <tbody>${g.rs.map(linha).join('')}</tbody>
     <tfoot><tr><td>Total</td><td class="n hide-m">${t.n}</td><td class="n hide-m">${inteiro(t.km)}</td><td class="n money">${brl(t.fat)}</td><td class="n money hide-m">${brl(t.desp)}</td><td class="n">${t.mot?`<span class="money">${brl(t.mot)}</span><div class="muted" style="font-size:12px">${pctTxt_(t.mot,t.fat)}</div>`:'—'}</td><td class="n money ${t.res<0?'neg':''}">${brl(t.res)}</td><td class="n hide-m">${t.km?brl(r2(t.res/t.km)):'—'}</td></tr></tfoot></table></div></div>`; }).join('')||'<div class="panel"><div class="vazio">Nenhum caminhão cadastrado.</div></div>'}
-  <div class="ajuda">Faturamento: recebimentos do caixa ligados ao caminhão (a parte dele nos divididos), no mês do campo “Referente ao mês”. Despesas: tudo do caixa ligado ao caminhão, os descontos do recebimento e os gastos da tela Manutenção. Motoristas: vem do Fechamento do mês de cada motorista (fixo + viagens extras + comissões + receitas − faltas), dividido entre os caminhões pelas viagens que ele fez em cada um no mês; a % é sobre o faturamento do caminhão. Mudou o fechamento, muda aqui.</div>`;
+  <div class="ajuda">Faturamento: recebimentos do caixa ligados ao caminhão (a parte dele nos divididos), no mês do campo “Referente ao mês”. Despesas: tudo do caixa ligado ao caminhão, os descontos do recebimento e os gastos da tela Manutenção. Motoristas: vem do Fechamento do mês de cada motorista (fixo + viagens extras + comissões + receitas − faltas), dividido entre os caminhões em que ele viajou no mês — pelo km × R$/km quando ele tem comissão por km, senão pelo número de viagens; a % é sobre o faturamento do caminhão. Mudou o fechamento, muda aqui.</div>`;
 };
 /* Quebra do faturamento: Bruto 100% | cada despesa em % do bruto | Sobra */
 function quebraFat(fat, cats, res){
