@@ -24,6 +24,8 @@ button,input,select,textarea{font:inherit;color:inherit}
 :focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .cat-l{display:grid;grid-template-columns:minmax(120px,1.2fr) 2fr minmax(90px,auto) 40px;gap:10px;align-items:center;padding:6px 0;border-bottom:1px dashed var(--line);font-size:14px}
 .cat-b{height:8px;background:var(--paper);border-radius:5px;overflow:hidden}.cat-b i{display:block;height:100%;background:var(--acc)}
+.fr-det>td{background:var(--paper);padding:14px 16px}.fr-grid{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+@media (max-width:700px){ .fr-grid{grid-template-columns:1fr} }
 .cx-sec{margin-top:6px}.cx-sec h3{font-size:15px;margin:10px 0 8px;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}.cx-sec h3 .muted{font-size:13px;font-weight:500}
 .cx-pagos{margin-top:22px;padding-top:14px;border-top:2px solid var(--line)}.cx-pagos tbody tr[data-id]{opacity:.75}
 .cx-barra{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px}.cx-barra .inp{flex:1;min-width:200px;max-width:360px}
@@ -626,6 +628,7 @@ function digitando(){ const a=document.activeElement; return a && $('main').cont
 const PAGS = [
   {id:'inicio', nome:'Início', i:'inicio'},
   {id:'viagens', nome:'Viagens', i:'viagens'},
+  {id:'frota', nome:'Resultado dos caminhões', i:'desempenho'},
   {id:'motoristas', nome:'Vales, faltas e folgas', i:'motoristas'},
   {id:'fechamento', nome:'Fechamento do mês', i:'fechamento'},
   {id:'caixa', nome:'Fluxo de caixa', i:'caixa'},
@@ -637,7 +640,7 @@ const PAGS = [
   {id:'cadastros', nome:'Motoristas e caminhões', i:'caminhoes'},
   {id:'conta', nome:'Minha conta', i:'conta'}
 ];
-const MAIS_IDS=['caixa','relatorios','desempenho','motoristas','manutencao','documentos','cadastros','conta'];
+const MAIS_IDS=['frota','caixa','relatorios','desempenho','motoristas','manutencao','documentos','cadastros','conta'];
 let pag='inicio';
 const V = { mes: mesAtual(), fMot:'', fPlaca:'', lMot:'', gPlaca:'', abertos:{} };
 function ir(p, opts){ pag=p; if(opts) Object.assign(V,opts); fecharMais(); history.replaceState(null,'','#'+p); window.scrollTo(0,0); render(); }
@@ -2280,6 +2283,68 @@ function docViagens(){
   const sub=[quem, placa, periodoTxt()].filter(Boolean).join(' · ');
   const arq=('viagens_'+tiraAc(quem).toLowerCase().replace(/[^a-z0-9]+/g,'_')+(placasFiltro().length?'_'+(placasFiltro().length===1?normPlaca(placa):tiraAc(placa).toLowerCase().replace(/[^a-z0-9]+/g,'_')):'')+'_'+(per?V.vDe+'_a_'+V.vAte:ym)).replace(/_+/g,'_').toLowerCase()+'.pdf';
   pdfTabelas({titulo:per?'Viagens do periodo':'Viagens do mes', sub, blocos:[resumo, lista]}, arq);
+}
+
+/* ===================== RESULTADO DOS CAMINHÕES =====================
+   Por caminhão e pelo mês trabalhado: faturamento (recebimentos ligados ao caminhão, campo "Referente ao mês"),
+   despesas por categoria (caixa + descontos do recebimento + tela Manutenção), viagens, km e resultado.
+   ================================================================ */
+function resultadoCaminhao(placa, de, ate, linhas){
+  const P=normPlaca(placa), cats={}, add=(c,v)=>{ if(v) cats[c]=r2((cats[c]||0)+v); };
+  let fat=0;
+  (linhas||linhasCompet(de,ate)).forEach(l=>{
+    if(l.tipo==='entrada'){
+      partesLanc(l).filter(x=>x.placa&&normPlaca(x.placa)===P).forEach(x=>{ fat+=x.ent; });
+      (l.descontos||[]).filter(d=>d.placa&&normPlaca(d.placa)===P).forEach(d=>add(sugerirCat(d.desc)||'Descontos do recebimento', num(d.valor)));
+    } else {
+      if((l.manutIds||[]).length) return;                         // já entra pela tela Manutenção
+      partesLanc(l).filter(x=>x.placa&&normPlaca(x.placa)===P).forEach(x=>add(catDe(l)||'Sem categoria', x.sai));
+    }
+  });
+  add('Manutenção', soma(gastos.filter(g=>normPlaca(g.placa)===P&&naFaixa(g.data,de,ate)),g=>num(g.valor)));
+  const vs=viagens.filter(v=>normPlaca(v.placa)===P&&naFaixa(v.data,de,ate)), km=soma(vs,v=>num(v.km)), desp=r2(soma(Object.values(cats),v=>v));
+  fat=r2(fat);
+  return {n:vs.length, km, fat, frete:r2(soma(vs,v=>num(v.frete))), cats, desp, res:r2(fat-desp)};
+}
+R.frota = () => {
+  const ym=V.mes, ls=linhasCompet(ym,ym);
+  const cs=cad.caminhoes.filter(c=>c.ativo!==false||viagens.some(v=>normPlaca(v.placa)===normPlaca(c.placa)&&noMes(v.data,ym)));
+  const rs=cs.map(c=>({c, r:resultadoCaminhao(c.placa,ym,ym,ls)})).filter(x=>x.c.ativo!==false||x.r.n||x.r.fat||x.r.desp);
+  const grupos=['racao','leite'].map(t=>({t, rs:rs.filter(x=>x.c.tipo===t)})).filter(g=>g.rs.length);
+  const tot=a=>({fat:r2(soma(a,x=>x.r.fat)), desp:r2(soma(a,x=>x.r.desp)), res:r2(soma(a,x=>x.r.res)), n:soma(a,x=>x.r.n), km:soma(a,x=>x.r.km)});
+  const T=tot(rs), semRef=cad.caixa.lancs.some(l=>l.tipo==='entrada'&&!l.ref);
+  const linha=x=>{ const r=x.r, ab=V.frAberto===x.c.placa, kmv=r.km?r2(r.res/r.km):null;
+    return `<tr style="cursor:pointer" onclick="V.frAberto=V.frAberto==='${esc(x.c.placa)}'?'':'${esc(x.c.placa)}';render()"><td>${placaTag(x.c.placa)}${x.c.modelo?` <span class="muted" style="font-size:12px">${esc(x.c.modelo)}</span>`:''}</td>
+      <td class="n hide-m">${r.n||'—'}</td><td class="n hide-m">${r.km?inteiro(r.km):'—'}</td><td class="n money pos">${r.fat?brl(r.fat):'—'}</td><td class="n money neg hide-m">${r.desp?brl(r.desp):'—'}</td>
+      <td class="n money ${r.res<0?'neg':''}"><b>${brl(r.res)}</b></td><td class="n hide-m">${kmv!=null?brl(kmv):'—'}</td></tr>
+      ${ab?`<tr class="fr-det"><td colspan="7">${detalheCaminhao(x.c,ym)}</td></tr>`:''}`; };
+  return `
+  <div class="head"><div><h1>Resultado dos caminhões</h1><p>Quanto cada caminhão faturou e gastou no mês em que trabalhou. Toque num caminhão para ver o detalhe e os últimos 6 meses.</p></div>
+    <div class="tools">${botaoOlho()}${seletorMes()}</div></div>
+  ${semRef?`<div class="aviso info"><div><b>Há recebimentos sem o mês trabalhado</b>Eles contam no mês em que foram recebidos. <button class="link" onclick="formRefsCaixa()">Escolher agora</button></div></div>`:''}
+  <div class="faixa">
+    <div><div class="l">Faturamento</div><div class="v money pos">${brl(T.fat)}</div><div class="s">${T.n} viagem(ns) · ${inteiro(T.km)} km</div></div>
+    <div><div class="l">Despesas</div><div class="v money neg">${brl(T.desp)}</div></div>
+    <div><div class="l">Resultado</div><div class="v money ${T.res<0?'neg':''}">${brl(T.res)}</div></div>
+    <div><div class="l">Resultado por km</div><div class="v money">${T.km?brl(r2(T.res/T.km)):'—'}</div></div>
+  </div>
+  ${grupos.map(g=>{ const t=tot(g.rs); return `<div class="panel"><div class="panel-h"><div><h2>${tipoNome(g.t)}</h2><p class="sub">${mesNomeCap(ym)} · pelo mês trabalhado</p></div></div>
+    <div class="tw"><table><thead><tr><th>Caminhão</th><th class="n hide-m">Viagens</th><th class="n hide-m">Km</th><th class="n">Faturamento</th><th class="n hide-m">Despesas</th><th class="n">Resultado</th><th class="n hide-m">Por km</th></tr></thead>
+    <tbody>${g.rs.map(linha).join('')}</tbody>
+    <tfoot><tr><td>Total</td><td class="n hide-m">${t.n}</td><td class="n hide-m">${inteiro(t.km)}</td><td class="n money">${brl(t.fat)}</td><td class="n money hide-m">${brl(t.desp)}</td><td class="n money ${t.res<0?'neg':''}">${brl(t.res)}</td><td class="n hide-m">${t.km?brl(r2(t.res/t.km)):'—'}</td></tr></tfoot></table></div></div>`; }).join('')||'<div class="panel"><div class="vazio">Nenhum caminhão cadastrado.</div></div>'}
+  <div class="ajuda">Faturamento: recebimentos do caixa ligados ao caminhão (a parte dele nos divididos), no mês do campo “Referente ao mês”. Despesas: tudo do caixa ligado ao caminhão, os descontos do recebimento e os gastos da tela Manutenção. Salário dos motoristas só entra se o lançamento estiver ligado ao caminhão.</div>`;
+};
+function detalheCaminhao(c,ym){
+  const ms=Array.from({length:6},(_,i)=>somaMes(ym,i-5)), r=resultadoCaminhao(c.placa,ym,ym);
+  const cats=Object.entries(r.cats).sort((a,b)=>b[1]-a[1]);
+  const hist=ms.map(m=>({m, r:resultadoCaminhao(c.placa,m,m)}));
+  return `<div class="fr-grid"><div><div class="bloco-t">Despesas de ${mesNome(ym)}</div>
+      ${cats.length?cats.map(([k,v])=>`<div class="cat-l"><span>${esc(k)}</span><span class="cat-b"><i style="width:${Math.round(v/r.desp*100)}%"></i></span><span class="money">${brl(v)}</span><span class="muted">${Math.round(v/r.desp*100)}%</span></div>`).join(''):'<div class="muted">Nenhuma despesa ligada a este caminhão.</div>'}
+      ${r.frete&&r.frete!==r.fat?`<div class="ajuda">Frete lançado nas viagens: ${brl(r.frete)}.</div>`:''}
+      <div class="tools" style="margin-top:10px"><button class="btn sm sec" onclick="event.stopPropagation();ir('viagens',{fPlaca:'${esc(c.placa)}',fMot:''})">Ver viagens</button><button class="btn sm sec" onclick="event.stopPropagation();V.gPlaca='${esc(c.placa)}';ir('manutencao')">Ver manutenção</button></div></div>
+    <div><div class="bloco-t">Últimos 6 meses</div><div class="tw"><table><thead><tr><th>Mês</th><th class="n">Faturou</th><th class="n">Gastou</th><th class="n">Resultado</th></tr></thead><tbody>
+      ${hist.map(h=>`<tr><td>${refTxt(h.m)}</td><td class="n money">${h.r.fat?brl(h.r.fat):'—'}</td><td class="n money">${h.r.desp?brl(h.r.desp):'—'}</td><td class="n money ${h.r.res<0?'neg':''}"><b>${brl(h.r.res)}</b></td></tr>`).join('')}
+      </tbody><tfoot><tr><td>6 meses</td><td class="n money">${brl(soma(hist,h=>h.r.fat))}</td><td class="n money">${brl(soma(hist,h=>h.r.desp))}</td><td class="n money">${brl(soma(hist,h=>h.r.res))}</td></tr></tfoot></table></div></div></div>`;
 }
 
 /* ========================== DOCUMENTOS ==========================
