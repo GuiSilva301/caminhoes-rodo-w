@@ -22,6 +22,8 @@
 html,body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.5 "Manrope",system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
 button,input,select,textarea{font:inherit;color:inherit}
 :focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.cat-l{display:grid;grid-template-columns:minmax(120px,1.2fr) 2fr minmax(90px,auto) 40px;gap:10px;align-items:center;padding:6px 0;border-bottom:1px dashed var(--line);font-size:14px}
+.cat-b{height:8px;background:var(--paper);border-radius:5px;overflow:hidden}.cat-b i{display:block;height:100%;background:var(--acc)}
 .cx-sec{margin-top:6px}.cx-sec h3{font-size:15px;margin:10px 0 8px;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}.cx-sec h3 .muted{font-size:13px;font-weight:500}
 .cx-pagos{margin-top:22px;padding-top:14px;border-top:2px solid var(--line)}.cx-pagos tbody tr[data-id]{opacity:.75}
 .cx-barra{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px}.cx-barra .inp{flex:1;min-width:200px;max-width:360px}
@@ -1563,7 +1565,7 @@ function filtrarCaixa(){
   const v=$('cxNada'); if(v) v.style.display=q&&!n?'':'none';
 }
 function linhaCx(l,sd,hj){ const hojeP=!l.pago&&l.tipo!=='entrada'&&l.data===hj, venc=!l.pago&&l.tipo!=='entrada'&&l.data<hj;
-  return `<tr data-id="${esc(l.id)}" data-dia="${l.data}" data-busca="${esc(tiraAc(l.desc+' '+(vincDe(l).motoristaId?mot(vincDe(l).motoristaId).nome:'')+' '+(vincDe(l).placa||'')).toLowerCase())}" data-valor="${Math.round(num(l.valor)*100)}" class="${hojeP?'cx-hoje':venc?'cx-venc':''}"><td class="dh"><span class="alca" title="Arraste para mudar a ordem" onpointerdown="arrastarCaixa(event)">${I.alca}</span></td><td>${brCurto(l.data)}${hojeP?'<div class="hide-m"><span class="tag t-warn">pagar hoje</span></div>':venc?'<div class="hide-m"><span class="tag t-bad">vencido</span></div>':''}</td><td style="cursor:pointer" onclick="${l.auto?`abrirAuto('${l.id}')`:`formCaixa('${l.id}')`}">${esc(l.desc)}${vincTags(l)}${l.ref&&!l.auto?` <span class="tag t-mut">ref. ${refTxt(l.ref)}</span>`:''}${clipBtn(l.anexos)}${l.auto?` <span class="tag t-acc">${l.auto==='vale'?'dos vales':l.auto==='comissao'?'comissão':'do fechamento'}</span>`:''}${l.ajustado?` <span class="tag t-warn" title="Holerite: ${brl(l.valorHolerite)}">ajustado no caixa</span>`:''}${l.pago?` <span class="tag t-ok nc">${l.tipo==='entrada'?'recebido':'pago'}</span>`:''}${l.obsAjuste?`<div class="muted" style="font-size:12px">${esc(l.obsAjuste)}</div>`:''}<div class="mob money ${l.tipo==='entrada'?'pos':'neg'}" style="font-size:13px">${l.tipo==='entrada'?'+':'−'}${brl(l.valor)}</div></td>
+  return `<tr data-id="${esc(l.id)}" data-dia="${l.data}" data-busca="${esc(tiraAc(l.desc+' '+catDe(l)+' '+(vincDe(l).motoristaId?mot(vincDe(l).motoristaId).nome:'')+' '+(vincDe(l).placa||'')).toLowerCase())}" data-valor="${Math.round(num(l.valor)*100)}" class="${hojeP?'cx-hoje':venc?'cx-venc':''}"><td class="dh"><span class="alca" title="Arraste para mudar a ordem" onpointerdown="arrastarCaixa(event)">${I.alca}</span></td><td>${brCurto(l.data)}${hojeP?'<div class="hide-m"><span class="tag t-warn">pagar hoje</span></div>':venc?'<div class="hide-m"><span class="tag t-bad">vencido</span></div>':''}</td><td style="cursor:pointer" onclick="${l.auto?`abrirAuto('${l.id}')`:`formCaixa('${l.id}')`}">${esc(l.desc)}${vincTags(l)}${catDe(l)&&!l.auto?` <span class="tag t-mut">${esc(catDe(l))}</span>`:''}${l.ref&&!l.auto?` <span class="tag t-mut">ref. ${refTxt(l.ref)}</span>`:''}${clipBtn(l.anexos)}${l.auto?` <span class="tag t-acc">${l.auto==='vale'?'dos vales':l.auto==='comissao'?'comissão':'do fechamento'}</span>`:''}${l.ajustado?` <span class="tag t-warn" title="Holerite: ${brl(l.valorHolerite)}">ajustado no caixa</span>`:''}${l.pago?` <span class="tag t-ok nc">${l.tipo==='entrada'?'recebido':'pago'}</span>`:''}${l.obsAjuste?`<div class="muted" style="font-size:12px">${esc(l.obsAjuste)}</div>`:''}<div class="mob money ${l.tipo==='entrada'?'pos':'neg'}" style="font-size:13px">${l.tipo==='entrada'?'+':'−'}${brl(l.valor)}</div></td>
       <td class="n money hide-m ${l.tipo==='entrada'?'pos':'neg'}">${l.tipo==='entrada'?'+':'−'}${brl(l.valor)}</td>
       <td class="n money ${sd<0?'neg':''}"><b>${brl(sd)}</b></td>
       <td class="hide-m"><label style="display:inline-flex;gap:6px;align-items:center;cursor:pointer;font-size:13px"><input type="checkbox" class="chk" ${l.pago?'checked':''} onchange="marcarPago('${l.id}',this.checked)">${l.tipo==='entrada'?'recebido':'pago'}</label></td>
@@ -1577,6 +1579,7 @@ R.caixa = () => {
     <div class="tools">${botaoOlho()}${seletorMes()}<button class="btn" onclick="formCaixa()">${I.lancar}Novo lançamento</button></div></div>
   ${!c.temInicio?`<div class="aviso info"><div><b>Informe o saldo do começo do mês</b>Quanto tinha na conta no dia 1º de ${mesNome(ym)}. <button class="link" onclick="formSaldo()">Informar saldo inicial</button>${podePuxar?` · <button class="link" onclick="usarSaldoAnterior()">Usar o saldo final de ${MESES[+ant.slice(5)-1]} (${brl(cAnt.fim)})</button>`:''}</div></div>`:''}
   ${painelVencimentos()}
+  ${(()=>{ const n=cad.caixa.lancs.filter(l=>l.tipo!=='entrada'&&!catDe(l)).length; return n?`<div class="aviso info"><div><b>${n} despesa(s) sem categoria</b>Com a categoria dá para ver quanto vai em combustível, manutenção, impostos… e a manutenção cai sozinha na tela Manutenção. <button class="link" onclick="formCatsCaixa()">Escolher agora</button></div></div>`:''; })()}
   ${(()=>{ const n=cad.caixa.lancs.filter(l=>l.tipo==='entrada'&&!l.ref).length; return n?`<div class="aviso info"><div><b>${n} recebimento(s) sem o mês trabalhado</b>Para o faturamento de cada caminhão contar no mês em que ele trabalhou. <button class="link" onclick="formRefsCaixa()">Escolher agora</button></div></div>`:''; })()}
   ${falta?`<div class="aviso" style="background:var(--winebg);color:#6d1d27"><div><b>Vai faltar dinheiro em ${br(c.menor.data)}</b>O saldo chega a ${brl(c.menor.saldo)}. É preciso ter mais ${brl(-c.menor.saldo)} na conta até esse dia.</div></div>`:''}
   <div class="saldos2">
@@ -1610,6 +1613,9 @@ R.caixa = () => {
     <div class="ajuda mob">Toque na descrição para editar, marcar como pago ou apagar (inclusive os automáticos).</div>`
     :`<div class="vazio">Nenhum lançamento em ${mesNome(ym)}.<br><button class="btn" onclick="formCaixa()">Lançar uma conta a pagar ou a receber</button></div>`}
   </div>
+  ${(()=>{ const sai=c.linhas.filter(l=>l.tipo!=='entrada'), g={}; sai.forEach(l=>{ const k=catDe(l)||'Sem categoria'; g[k]=r2((g[k]||0)+num(l.valor)); });
+    const ks=Object.keys(g).sort((a,b)=>g[b]-g[a]); if(!ks.length) return ''; const tot=soma(ks,k=>g[k]);
+    return `<div class="panel"><h2>Despesas por categoria</h2><p class="sub">Tudo o que sai do caixa em ${mesNome(ym)}, pago ou não.</p>${ks.map(k=>`<div class="cat-l"><span>${esc(k)}</span><span class="cat-b"><i style="width:${Math.round(g[k]/tot*100)}%"></i></span><span class="money">${brl(g[k])}</span><span class="muted">${Math.round(g[k]/tot*100)}%</span></div>`).join('')}</div>`; })()}
   ${(()=>{ const o=cad.caixa.ocultos||{}, n=caixaAuto(ym,true).filter(l=>o[l.id]).length; return n?`<div class="ajuda" style="margin-top:10px">${n} lançamento(s) automático(s) tirado(s) deste mês. <button class="link" onclick="trazerAutos()">Trazer de volta</button></div>`:''; })()}
   ${(()=>{ const g={}; const add=(k,nome,l)=>{ g[k]=g[k]||{nome, ent:0, sai:0}; g[k][l.tipo==='entrada'?'ent':'sai']+=num(l.valor); };
     c.linhas.forEach(l=>{ const v=vincDe(l);
@@ -1663,7 +1669,7 @@ function usarSaldoAnterior(){ cad.caixa.saldos[V.mes]=caixaMes(somaMes(V.mes,-1)
 const manutDoLanc=l=>(l&&l.manutIds||[]).map(i=>gastos.find(g=>g.id===i)).filter(Boolean);
 async function sincManut(f, lanc, total){
   const antigos=manutDoLanc(lanc);
-  if(f.tipo.value!=='saida'||!f.ehManut||!f.ehManut.checked){
+  if(f.tipo.value!=='saida'||!f.cat||f.cat.value!=='Manutenção'){
     if(antigos.length){ for(const g of antigos) await apagarDoc('manutencoes',g.id); toast('Removido também da Manutenção'); }
     delete lanc.manutIds; return;
   }
@@ -1708,6 +1714,38 @@ function formRefsCaixa(){
       <select class="inp" style="width:auto" name="r_${esc(l.id)}"><option value="${a}" selected>${mesNomeCap(a)}</option><option value="${m}">${mesNomeCap(m)}</option><option value="${somaMes(m,-2)}">${mesNomeCap(somaMes(m,-2))}</option></select></div>`; }).join(''),
     aoConfirmar:f=>{ ls.forEach(l=>{ const x=f.elements['r_'+l.id]; if(x&&x.value) l.ref=x.value; }); salvar(); toast(ls.length+' recebimento(s) com o mês trabalhado'); }});
 }
+/* Categorias das despesas do caixa */
+const CATS_DESP=['Combustível','Manutenção','Motoristas','Impostos e taxas','Seguro','Financiamento e parcelas','Pedágio e viagem','Escritório e administração','Retiradas dos sócios','Outros'];
+const catDe=l=>l.tipo==='entrada'?'':(l.cat||((l.manutIds||[]).length?'Manutenção':'')||(l.auto?'Motoristas':''));
+function sugerirCat(desc){
+  const d=tiraAc(String(desc||'')).toLowerCase();
+  const R_=[[/diesel|combust|posto|abastec|arla|gasolin|etanol/,'Combustível'],[/pneu|oficina|peca|mecan|manut|retifica|motor|freio|lavaj|lava jato|borrach|eletric|funilar|oleo|filtro/,'Manutenção'],
+    [/salari|13o|13º|ferias|comiss|vale|acerto|rescis|inss|fgts|motorista/,'Motoristas'],[/imposto|ipva|darf|das\b|licenc|taxa|multa|antt|detran|iss|icms/,'Impostos e taxas'],
+    [/seguro/,'Seguro'],[/parcela|financ|consorcio|emprestim|leasing|boleto (do )?caminh/,'Financiamento e parcelas'],[/pedagio|sem parar|diaria|hotel|refeic|alimenta/,'Pedágio e viagem'],
+    [/contador|contabil|escritor|internet|telefone|aluguel|energia|agua\b|sistema/,'Escritório e administração'],[/pro-labore|pro labore|retirada|socio/,'Retiradas dos sócios']];
+  const x=R_.find(([re])=>re.test(d)); return x?x[1]:'';
+}
+function formCatsCaixa(){
+  const ls=cad.caixa.lancs.filter(l=>l.tipo!=='entrada'&&!catDe(l)).sort((a,b)=>a.data.localeCompare(b.data));
+  if(!ls.length){ toast('Todas as despesas já têm categoria.'); return; }
+  abrirModal({titulo:'Categoria das despesas', larg:'680px', ok:'Salvar',
+    desc:`${ls.length} despesa(s) sem categoria. Já vem uma sugestão pelo nome quando dá para adivinhar; confira e salve. As que ficarem em “— escolha —” continuam sem categoria.`,
+    corpo:ls.map(l=>`<div style="display:flex;gap:10px;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line)">
+      <span style="min-width:0"><b>${esc(l.desc)}</b><br><span class="muted" style="font-size:13px">${br(l.data)} · ${brl(l.valor)}</span></span>
+      <select class="inp" style="width:auto" name="c_${esc(l.id)}"><option value="">— escolha —</option>${CATS_DESP.filter(c=>c!=='Manutenção'||true).map(c=>`<option ${sugerirCat(l.desc)===c?'selected':''}>${c}</option>`).join('')}</select></div>`).join(''),
+    aoConfirmar:async f=>{ let n=0, m=0; for(const l of ls){ const x=f.elements['c_'+l.id]; if(x&&x.value){ l.cat=x.value; n++;
+        if(x.value==='Manutenção'&&!(l.manutIds||[]).length){ await criarManutDoCaixa(l); m++; } } }
+      salvar(); toast(`${n} despesa(s) com categoria${m?` · ${m} foram também para a Manutenção`:''}`); }});
+}
+/* Despesa do caixa marcada como Manutenção depois de lançada: cria o gasto ligado (um por caminhão) */
+async function criarManutDoCaixa(l){
+  const v=l.vinc||{}, partes=(l.rateio||[]).filter(r=>r.placa).length?l.rateio.filter(r=>r.placa).map(r=>({placa:r.placa, valor:r2(num(r.valor))})):[{placa:v.placa||'', valor:r2(num(l.valor))}];
+  const ids=[];
+  for(const [k,pt] of partes.entries()){ const g={id:uid()+'m'+k, criado:Date.now()+k, data:l.data, placa:fmtPlaca(pt.placa), motoristaId:v.motoristaId||'', tipo:sugerirTipoGasto(l.desc), valor:pt.valor, desc:l.desc.replace(/ \(\d+\/\d+\)$/,''), oficina:'', km:0, caixaId:l.id};
+    await gravar('manutencoes',g); ids.push(g.id); }
+  l.manutIds=ids;
+}
+function sugerirTipoGasto(desc){ const d=tiraAc(String(desc||'')).toLowerCase(); return /pneu|borrach/.test(d)?'Pneu':/oleo|filtro|lubri/.test(d)&&TIPOS_GASTO.includes('Óleo')?'Óleo':TIPOS_GASTO.includes('Mecânica')?'Mecânica':TIPOS_GASTO[0]; }
 function formCaixa(id){
   const l=id?cad.caixa.lancs.find(x=>x.id===id):{tipo:'saida', data:noMes(hoje(),V.mes)?hoje():V.mes+'-01', desc:'', valor:0, pago:V.mes<mesAtual()};
   if(!l) return;
@@ -1715,7 +1753,7 @@ function formCaixa(id){
     corpo:`<input type="hidden" name="tipo" value="${l.tipo}">
     <div class="seg" id="segCx" style="margin-top:8px"><button type="button" class="${l.tipo!=='entrada'?'on':''}" onclick="this.form.tipo.value='saida';$('cxManutBox').style.display='';sugerirRefCx(this.form);[...this.parentNode.children].forEach(b=>b.classList.toggle('on',b===this))">Vou pagar</button><button type="button" class="${l.tipo==='entrada'?'on':''}" onclick="this.form.tipo.value='entrada';$('cxManutBox').style.display='none';sugerirRefCx(this.form);[...this.parentNode.children].forEach(b=>b.classList.toggle('on',b===this))">Vou receber</button></div>
     <div class="fg">
-      <label class="field full"><span>Descrição</span><input class="inp" name="desc" value="${esc(l.desc)}" placeholder="Ex.: parcela do caminhão, salários, frete da Calp" required></label>
+      <label class="field full"><span>Descrição</span><input class="inp" name="desc" value="${esc(l.desc)}" placeholder="Ex.: parcela do caminhão, salários, frete da Calp" required oninput="if(this.form.cat&&!this.form.cat.dataset.mexeu&&this.form.tipo.value==='saida'){const c=sugerirCat(this.value);if(c){this.form.cat.value=c;this.form.cat.onchange();}}"></label>
       <label class="field"><span>Dia</span><input class="inp" type="date" name="data" value="${esc(l.data)}" required onchange="${id?'':'this.form.pago.checked=this.value.slice(0,7)<mesAtual();'}sugerirRefCx(this.form)"></label>
       <label class="field"><span id="cxValLbl">Valor (R$)</span><input class="inp num" name="valor" inputmode="decimal" value="${fmtInp(l.valor)}" required oninput="prevParc()"></label>
       ${(()=>{ const v=vincDe(l); return `
@@ -1735,7 +1773,8 @@ function formCaixa(id){
     </div>${id?`<div class="ajuda" style="margin:-6px 0 10px">Para dividir este lançamento em parcelas, coloque o número de parcelas: ele vira a 1ª e as outras caem nos meses seguintes.</div>`:''}`}
     <label class="toggle"><input type="checkbox" name="pago" ${l.pago?'checked':''}> Já foi pago / recebido</label>
     ${(()=>{ const gs=manutDoLanc(l), g0=gs[0]||{}; return `<div id="cxManutBox" style="${l.tipo==='entrada'?'display:none':''}">
-      <label class="toggle"><input type="checkbox" name="ehManut" ${gs.length?'checked':''} onchange="$('cxManut').style.display=this.checked?'':'none'"> É manutenção de caminhão <span class="muted" style="font-weight:400">(lança também na tela Manutenção)</span></label>
+      <label class="field" style="max-width:340px"><span>Categoria</span><select class="inp" name="cat" onchange="$('cxManut').style.display=this.value==='Manutenção'?'':'none'" oninput="this.dataset.mexeu=1"><option value="">— escolha —</option>${CATS_DESP.map(c=>`<option ${catDe(l)===c||(!catDe(l)&&!id&&false)?'selected':''}>${c}</option>`).join('')}</select>
+        <span class="ajuda" style="display:block;font-weight:400">Manutenção com caminhão cai sozinha na tela Manutenção.</span></label>
       <div class="fg" id="cxManut" style="${gs.length?'':'display:none'}">
         <label class="field"><span>Tipo de manutenção</span><select class="inp" name="mTipo">${TIPOS_GASTO.map(t=>`<option ${(g0.tipo||'Mecânica')===t?'selected':''}>${t}</option>`).join('')}</select></label>
         <label class="field"><span>Oficina / fornecedor</span><input class="inp" name="mOfic" value="${esc(g0.oficina||'')}"></label>
@@ -1760,7 +1799,7 @@ function formCaixa(id){
         f.vPlaca.value='';
       }
       const vinc={}; if(f.vPlaca.value) vinc.placa=fmtPlaca(f.vPlaca.value); if(f.vMot.value) vinc.motoristaId=f.vMot.value; if(f.vTxt.value.trim()) vinc.texto=f.vTxt.value.trim();
-      const o={tipo:f.tipo.value, desc:f.desc.value.trim(), data:f.data.value, valor:num(f.valor.value), pago:f.pago.checked, ref:f.ref.value||'', vinc:Object.keys(vinc).length?vinc:null, rateio:rat.map(r=>r.placa?{placa:fmtPlaca(r.placa), valor:r2(num(r.valor))}:{placa:'', nome:String(r.nome).trim(), valor:r2(num(r.valor))}),
+      const o={tipo:f.tipo.value, cat:f.tipo.value==='saida'&&f.cat?f.cat.value:'', desc:f.desc.value.trim(), data:f.data.value, valor:num(f.valor.value), pago:f.pago.checked, ref:f.ref.value||'', vinc:Object.keys(vinc).length?vinc:null, rateio:rat.map(r=>r.placa?{placa:fmtPlaca(r.placa), valor:r2(num(r.valor))}:{placa:'', nome:String(r.nome).trim(), valor:r2(num(r.valor))}),
         descontos:ds.map(d=>({desc:String(d.desc).trim(), valor:r2(num(d.valor)), placa:d.placa?fmtPlaca(d.placa):''})), bruto};
       if(!o.desc||!o.data){ toast('Preencha a descrição e o dia.',true); return false; }
       if(o.valor<=0){ toast(ds.length?'Os descontos são maiores que o valor bruto.':'Informe o valor.',true); return false; }
@@ -1985,6 +2024,7 @@ function copiarCaixa(){
    =================================================================== */
 const REL_TIPOS = [
   {id:'caminhao', nome:'Resultado por caminhão', desc:'Faturamento no mês trabalhado, manutenção e gastos ligados a cada caminhão, viagens e km.', filtro:'placa'},
+  {id:'categorias', nome:'Despesas por categoria', desc:'Quanto foi em combustível, manutenção, motoristas, impostos… mês a mês (mês trabalhado).', filtro:'placa'},
   {id:'motorista', nome:'Pagamentos por motorista', desc:'O que saiu do caixa para cada motorista: salário, comissões, viagens extras, vales e outros gastos ligados a ele.', filtro:'mot'},
   {id:'salarios', nome:'Salários (holerites)', desc:'Fechamento de cada mês: fixo, extras, comissões, receitas, descontos e líquido de cada motorista.', filtro:'mot'},
   {id:'vales', nome:'Vales (adiantamentos)', desc:'Todos os vales do período, com o total de cada motorista.', filtro:'mot'},
@@ -2047,10 +2087,10 @@ function gerarRelatorio(){
       const vs=viagens.filter(v=>normPlaca(v.placa)===p&&naFaixa(v.data,de,ate));
       const man=soma(gastos.filter(g=>normPlaca(g.placa)===p&&naFaixa(g.data,de,ate)),g=>g.valor);
       let rec=0, out=0;
-      cx.forEach(l=>partesLanc(l).filter(x=>x.placa&&normPlaca(x.placa)===p).forEach(x=>{ rec+=x.ent; out+=x.sai; }));
+      cx.forEach(l=>partesLanc(l).filter(x=>x.placa&&normPlaca(x.placa)===p).forEach(x=>{ rec+=x.ent; if(!(l.tipo!=='entrada'&&(l.manutIds||[]).length)) out+=x.sai; }));   // manutenção ligada já está na coluna Manutenção
       return [c.placa+' ('+tipoNome(c.tipo)+')', vs.length, soma(vs,v=>v.km), r2(rec), r2(man), r2(out), r2(rec-man-out)]; }).filter(l=>l[1]||l[3]||l[4]||l[5]);
     return {titulo:T.nome, sub, cols, linhas, total:linhas.length>1?somaColunas(linhas,cols):null,
-      nota:'Pelo mês trabalhado: cada recebimento conta no mês do campo “Referente ao mês” (o acerto da Calp recebido em dezembro conta em novembro, se estiver assim). Lançamentos sem esse campo contam no mês do pagamento.'+(cad.caixa.lancs.some(l=>l.tipo==='entrada'&&!l.ref)?' Atenção: há recebimentos sem o mês trabalhado; escolha em Fluxo de caixa.':'')+' Manutenção vem da aba Manutenção; faturamento e outros gastos vêm do fluxo de caixa (lançamentos ligados ao caminhão, inclusive a parte de cada um nos lançamentos divididos; descontos de um recebimento ligados ao caminhão entram em outros gastos). Se um mesmo gasto foi lançado nas duas abas, ele aparece duas vezes.'};
+      nota:'Pelo mês trabalhado: cada recebimento conta no mês do campo “Referente ao mês” (o acerto da Calp recebido em dezembro conta em novembro, se estiver assim). Lançamentos sem esse campo contam no mês do pagamento.'+(cad.caixa.lancs.some(l=>l.tipo==='entrada'&&!l.ref)?' Atenção: há recebimentos sem o mês trabalhado; escolha em Fluxo de caixa.':'')+' Manutenção vem da aba Manutenção; faturamento e outros gastos vêm do fluxo de caixa (lançamentos ligados ao caminhão, inclusive a parte de cada um nos lançamentos divididos; descontos de um recebimento ligados ao caminhão entram em outros gastos). Despesas do caixa com categoria Manutenção (ligadas à tela Manutenção) entram só uma vez, na coluna Manutenção.'};
   }
   if(REL.tipo==='motorista'){
     const cols=[{t:'Motorista',tipo:'txt'},{t:'Salário',tipo:'brl'},{t:'Comissões',tipo:'brl'},{t:'Viagens extras',tipo:'brl'},{t:'Vales',tipo:'brl'},{t:'Outros gastos ligados',tipo:'brl'},{t:'Total pago',tipo:'brl'}];
@@ -2096,6 +2136,16 @@ function gerarRelatorio(){
     const g={}; vs.forEach(v=>{ const k=v.motoristaId+'|'+fmtPlaca(v.placa); (g[k]=g[k]||[]).push(v); });
     const linhas=Object.entries(g).map(([k,a])=>[mot(a[0].motoristaId).nome, fmtPlaca(a[0].placa), eixoNome(eixoDe(a[0].placa)), a.length, soma(a,v=>v.km), cargaResumo(a), r2(soma(a,v=>num(v.frete))), a.filter(v=>v.extra).length, r2(soma(a.filter(v=>v.extra),v=>v.valorExtra))]).sort((x,y)=>x[0].localeCompare(y[0])||x[1].localeCompare(y[1]));
     return {titulo:T.nome, sub, cols, linhas, total:linhas.length>1?['Total','','',vs.length,soma(vs,v=>v.km),cargaResumo(vs),r2(soma(vs,v=>num(v.frete))),vs.filter(v=>v.extra).length,r2(soma(vs.filter(v=>v.extra),v=>v.valorExtra))]:null};
+  }
+  if(REL.tipo==='categorias'){
+    const cx=linhasCompet(de,ate).filter(l=>l.tipo!=='entrada').filter(l=>!fPl||partesLanc(l).some(x=>x.placa&&normPlaca(x.placa)===normPlaca(fPl)));
+    const ms=mesesEntre(de,ate), g={};
+    cx.forEach(l=>{ const k=catDe(l)||'Sem categoria', v=fPl?soma(partesLanc(l).filter(x=>x.placa&&normPlaca(x.placa)===normPlaca(fPl)),x=>x.sai):num(l.valor); g[k]=g[k]||{}; const m=mesCompet(l); g[k][m]=r2((g[k][m]||0)+v); });
+    const cols=[{t:'Categoria',tipo:'txt'},...(ms.length>1?ms.map(m=>({t:refTxt(m),tipo:'brl'})):[]),{t:'Total',tipo:'brl'},{t:'%',tipo:'txt'}];
+    const tot=soma(Object.values(g),x=>soma(Object.values(x),v=>v));
+    const linhas=Object.keys(g).map(k=>{ const t=r2(soma(Object.values(g[k]),v=>v)); return [k,...(ms.length>1?ms.map(m=>g[k][m]||0):[]),t,tot?Math.round(t/tot*100)+'%':'']; }).sort((a,b)=>b[b.length-2]-a[a.length-2]);
+    return {titulo:T.nome, sub, cols, linhas, total:linhas.length>1?['Total',...(ms.length>1?ms.map(m=>r2(soma(linhas,l=>l[1+ms.indexOf(m)]))):[]),r2(tot),'100%']:null,
+      nota:'Pelo mês trabalhado (campo “Referente ao mês”); sem ele, pelo mês do pagamento. Inclui salários, comissões e vales (categoria Motoristas).'+(fPl?' Com caminhão escolhido: só a parte ligada a ele.':'')};
   }
   if(REL.tipo==='caixa'){
     const cols=[{t:'Mês',tipo:'txt'},{t:'Começou com',tipo:'brl'},{t:'Entradas',tipo:'brl'},{t:'Saídas',tipo:'brl'},{t:'Resultado do mês',tipo:'brl'},{t:'Terminou com',tipo:'brl'}];
@@ -2346,7 +2396,7 @@ function formGasto(id){
       const lc=o.caixaId&&cad.caixa.lancs.find(x=>x.id===o.caixaId);
       if(lc&&!lc.parcela&&(lc.manutIds||[]).length<=1){ lc.data=o.data; lc.valor=o.valor; if(o.placa) lc.vinc={...(lc.vinc||{}), placa:o.placa}; salvar(); }
       else if(!lc&&f.noCaixa&&f.noCaixa.checked){
-        const novo={id:uid(), criado:Date.now(), tipo:'saida', desc:[o.tipo, o.placa, o.desc].filter(Boolean).join(' · '), data:o.data, valor:o.valor, pago:f.gPago.checked, ref:'',
+        const novo={id:uid(), criado:Date.now(), tipo:'saida', cat:'Manutenção', desc:[o.tipo, o.placa, o.desc].filter(Boolean).join(' · '), data:o.data, valor:o.valor, pago:f.gPago.checked, ref:'',
           vinc:o.placa||o.motoristaId?{...(o.placa?{placa:o.placa}:{}), ...(o.motoristaId?{motoristaId:o.motoristaId}:{})}:null, rateio:[], descontos:[], bruto:0, anexos:[], manutIds:[o.id]};
         cad.caixa.lancs.push(novo); o.caixaId=novo.id; salvar();
       }
