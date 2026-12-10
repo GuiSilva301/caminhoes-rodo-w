@@ -184,6 +184,7 @@ td.act{text-align:right;white-space:nowrap}
 .holerite.aberto .corpo{display:grid}
 .ln{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px dashed var(--line)}
 .ln:last-child{border-bottom:0}
+.ln.subtot{font-weight:700;border-bottom:0;border-top:1px solid var(--line2,#c9d2d9);margin-bottom:6px}
 .ln.tot{border-top:2px solid var(--ink);border-bottom:0;margin-top:6px;padding-top:10px;font-weight:700}
 .ln.tot .money{font-size:20px}
 .bloco-t{font-size:13px;font-weight:700;color:var(--ink2);margin:14px 0 4px}
@@ -1367,11 +1368,12 @@ function cartaoHolerite(r){
       ${r.comissoes.map(l=>ln(`Comissão${l.desc&&!/^comiss[aã]o$/i.test(l.desc)?' · '+esc(l.desc):''} <span class="muted">(paga em ${brCurto(pagamentoComissao(l))})</span>`,brl(l.valor),'pos')).join('')}
       ${r.extras.map(v=>ln(`Viagem extra ${brCurto(v.data)} · ${esc(fmtPlaca(v.placa))}${v.rota?' · '+esc(v.rota):''}`,brl(v.valorExtra),'pos')).join('')}
       ${r.receitas.map(l=>ln(esc(l.desc)+` <span class="muted">(${quando(l)})</span>`,brl(l.valor),'pos')).join('')}
+      <div class="ln subtot"><span>Total a receber</span><span class="money">${brl(r.bruto)}</span></div>
       <div class="bloco-t">Descontos</div>
       ${r.vales.map(l=>ln(`Vale em ${brCurto(l.data)}${l.desc?' · '+esc(l.desc):''}`,'−'+brl(l.valor),'neg')).join('')}
       ${r.faltas.map(l=>ln(`Falta em ${brCurto(l.data)}${l.desc?' · '+esc(l.desc):''}`,'−'+brl(l.valor),'neg')).join('')}
       ${r.descontos.map(l=>ln(esc(l.desc)+` <span class="muted">(${quando(l)})</span>`,'−'+brl(l.valor),'neg')).join('')}
-      ${!r.vales.length&&!r.faltas.length&&!r.descontos.length?'<div class="muted" style="padding:7px 0">Nenhum desconto no mês.</div>':''}
+      ${!r.vales.length&&!r.faltas.length&&!r.descontos.length?'<div class="muted" style="padding:7px 0">Nenhum desconto no mês.</div>':`<div class="ln subtot"><span>Total de descontos</span><span class="money neg">−${brl(r.totDesc)}</span></div>`}
       <div class="ln tot"><span>Salário líquido</span><span class="money">${brl(r.liquido)}</span></div>
       ${r.folgas.length?`<div class="ajuda" style="margin-top:10px">Folgas no mês (não descontam): ${r.folgas.map(l=>brCurto(l.data)).join(', ')}.</div>`:''}
     </div><div class="ajustes">
@@ -1414,11 +1416,13 @@ function pdfHolerite(ids){
     r.comissoes.forEach(l=>ln(`Comissao${l.desc&&!/^comiss[aã]o$/i.test(l.desc)?' - '+l.desc:''} (paga em ${br(pagamentoComissao(l))})`,l.valor));
     r.extras.forEach(v=>ln(`Viagem extra ${brCurto(v.data)} - ${fmtPlaca(v.placa)}${v.rota?' - '+v.rota:''}`,v.valorExtra));
     r.receitas.forEach(l=>ln(`${l.desc} (${quando(l)})`,l.valor));
+    { novaPag(); doc.setFont('helvetica','bold'); doc.setFontSize(10); doc.setTextColor(23,36,47); doc.text('Total a receber',ML,y); doc.text(real(r.bruto),MR,y,{align:'right'}); y+=7; }
     y+=3; sec('DESCONTOS');
     r.vales.forEach(l=>ln(`Vale em ${br(l.data)}${l.desc?' ('+l.desc+')':''}`,l.valor,true));
     r.faltas.forEach(l=>ln(`Falta em ${br(l.data)}${l.desc?' ('+l.desc+')':''}`,l.valor,true));
     r.descontos.forEach(l=>ln(`${l.desc} (${quando(l)})`,l.valor,true));
     if(!r.vales.length&&!r.faltas.length&&!r.descontos.length){ doc.setFontSize(9); doc.setTextColor(130,140,150); doc.text('Nenhum desconto no mes',ML,y); y+=7; }
+    else { novaPag(); doc.setFont('helvetica','bold'); doc.setFontSize(10); doc.setTextColor(178,58,72); doc.text('Total de descontos',ML,y); doc.text('- '+real(r.totDesc),MR,y,{align:'right'}); y+=7; }
     y+=2; novaPag(); doc.setFillColor(229,239,245); doc.rect(ML,y-5,MR-ML,11,'F');
     doc.setFont('helvetica','bold'); doc.setFontSize(12); doc.setTextColor(23,36,47); doc.text('Salario liquido',ML+3,y+2.5); doc.text(real(r.liquido),MR-3,y+2.5,{align:'right'}); y+=14;
     if(r.folgas.length){ doc.setFont('helvetica','normal'); doc.setFontSize(9); doc.setTextColor(100,110,120); doc.text('Folgas no mes (nao descontam): '+r.folgas.map(l=>brCurto(l.data)).join(', '),ML,y); y+=8; }
@@ -2101,12 +2105,12 @@ function gerarRelatorio(){
   const T=REL_TIPOS.find(t=>t.id===REL.tipo);
   if(REL.tipo==='caminhao'){
     const cols=[{t:'Caminhão',tipo:'txt'},{t:'Viagens',tipo:'int'},{t:'Km',tipo:'int'},{t:'Faturamento',tipo:'brl'},{t:'Manutenção',tipo:'brl'},{t:'Motoristas',tipo:'brl'},{t:'% motoristas',tipo:'txt'},{t:'Outros gastos',tipo:'brl'},{t:'Resultado',tipo:'brl'}];
-    const cx=linhasCompet(de,ate), cm=custoMotoristas(de,ate,cx), placas=cad.caminhoes.filter(c=>!fPl||normPlaca(c.placa)===normPlaca(fPl));
+    const cx=linhasCompet(de,ate), cm=custoMotoristas(de,ate), placas=cad.caminhoes.filter(c=>!fPl||normPlaca(c.placa)===normPlaca(fPl));
     const linhas=placas.map(c=>{ const r=resultadoCaminhao(c.placa,de,ate,cx,cm), man=num(r.cats['Manutenção']), out=r2(r.desp-man-r.mot);
       return [c.placa+' ('+tipoNome(c.tipo)+')', r.n, r.km, r.fat, r2(man), r.mot, r.pctMot!=null?r.pctMot.toLocaleString('pt-BR')+'%':'', out, r.res]; }).filter(l=>l[1]||l[3]||l[4]||l[5]||l[7]);
     const tot=linhas.length>1?somaColunas(linhas,cols):null; if(tot){ const f=soma(linhas,l=>l[3]); tot[6]=f?(Math.round(soma(linhas,l=>l[5])/f*1000)/10).toLocaleString('pt-BR')+'%':''; }
     return {titulo:T.nome, sub, cols, linhas, total:tot,
-      nota:'Pelo mês trabalhado: cada recebimento conta no mês do campo “Referente ao mês”; sem ele, no mês do pagamento.'+(cad.caixa.lancs.some(l=>l.tipo==='entrada'&&!l.ref)?' Atenção: há recebimentos sem o mês trabalhado; escolha em Fluxo de caixa.':'')+' Manutenção: tela Manutenção (inclui as despesas do caixa com categoria Manutenção, uma vez só). Motoristas: pagamentos ligados ao motorista, divididos pelos caminhões conforme as viagens do mês; a % é sobre o faturamento. Outros gastos: o resto do caixa ligado ao caminhão e os descontos dos recebimentos.'+(cm.semViagem.length?' Sem viagem no mês (fora da conta): '+cm.semViagem.map(x=>x.m.nome+' '+brl(x.valor)).join(', ')+'.':'')};
+      nota:'Pelo mês trabalhado: cada recebimento conta no mês do campo “Referente ao mês”; sem ele, no mês do pagamento.'+(cad.caixa.lancs.some(l=>l.tipo==='entrada'&&!l.ref)?' Atenção: há recebimentos sem o mês trabalhado; escolha em Fluxo de caixa.':'')+' Manutenção: tela Manutenção (inclui as despesas do caixa com categoria Manutenção, uma vez só). Motoristas: do Fechamento do mês (fixo + extras + comissões + receitas − faltas), divididos pelos caminhões conforme as viagens do mês; a % é sobre o faturamento. Outros gastos: o resto do caixa ligado ao caminhão e os descontos dos recebimentos.'+(cm.semViagem.length?' Sem viagem no mês (fora da conta): '+cm.semViagem.map(x=>x.m.nome+' '+brl(x.valor)).join(', ')+'.':'')};
   }
   if(REL.tipo==='motorista'){
     const cols=[{t:'Motorista',tipo:'txt'},{t:'Salário',tipo:'brl'},{t:'Comissões',tipo:'brl'},{t:'Viagens extras',tipo:'brl'},{t:'Vales',tipo:'brl'},{t:'Outros gastos ligados',tipo:'brl'},{t:'Total pago',tipo:'brl'}];
@@ -2298,22 +2302,24 @@ function docViagens(){
    Por caminhão e pelo mês trabalhado: faturamento (recebimentos ligados ao caminhão, campo "Referente ao mês"),
    despesas por categoria (caixa + descontos do recebimento + tela Manutenção), viagens, km e resultado.
    ================================================================ */
-/* Custo dos motoristas por caminhão: tudo do caixa ligado ao motorista (salário, comissões, extras, vales, 13º, férias…)
-   que não está ligado a um caminhão, dividido entre os caminhões pelas viagens que ele fez em cada um naquele mês. */
-function custoMotoristas(de, ate, linhas){
-  const pool={}, porPlaca={}, semViagem=[];
-  (linhas||linhasCompet(de,ate)).forEach(l=>{ if(l.tipo==='entrada') return; const v=vincDe(l); if(!v.motoristaId||ehPL(mot(v.motoristaId))||partesLanc(l).some(x=>x.placa)) return;   // sócios (pró-labore) não entram
-    const k=v.motoristaId+'|'+mesCompet(l); pool[k]=r2((pool[k]||0)+num(l.valor)); });
-  Object.entries(pool).forEach(([k,valor])=>{ const [mid,ym]=k.split('|'), vs=viagens.filter(v=>v.motoristaId===mid&&noMes(v.data,ym)&&normPlaca(v.placa));
-    if(!vs.length){ semViagem.push({m:mot(mid), ym, valor}); return; }
+/* Custo dos motoristas por caminhão: vem do FECHAMENTO DO MÊS de cada motorista (fixo + viagens extras + comissões
+   + receitas − faltas; vales e descontos não diminuem, porque são adiantamento ou acerto do próprio salário),
+   dividido entre os caminhões pelas viagens que ele fez em cada um naquele mês. Sócios (pró-labore) não entram. */
+function custoMotoristas(de, ate){
+  const porPlaca={}, semViagem=[];
+  mesesEntre(de,ate).forEach(ym=>ativosNoMes(ym).filter(m=>!ehPL(m)).forEach(m=>{
+    const r=calcMes(m.id,ym), valor=r2(r.bruto-r.totFaltas); if(!(valor>0)) return;
+    const vs=viagens.filter(v=>v.motoristaId===m.id&&noMes(v.data,ym)&&normPlaca(v.placa));
+    if(!vs.length){ semViagem.push({m, ym, valor}); return; }
     const cont={}; vs.forEach(v=>{ const P=normPlaca(v.placa); cont[P]=(cont[P]||0)+1; });
-    Object.entries(cont).forEach(([P,n])=>{ const x=porPlaca[P]=porPlaca[P]||{total:0, mots:{}}; const val=valor*n/vs.length; x.total+=val; const mm=x.mots[mid]=x.mots[mid]||{valor:0,n:0}; mm.valor+=val; mm.n+=n; }); });
+    Object.entries(cont).forEach(([P,n])=>{ const x=porPlaca[P]=porPlaca[P]||{total:0, mots:{}}; const val=valor*n/vs.length; x.total+=val; const mm=x.mots[m.id]=x.mots[m.id]||{valor:0,n:0}; mm.valor+=val; mm.n+=n; });
+  }));
   Object.values(porPlaca).forEach(x=>{ x.total=r2(x.total); Object.values(x.mots).forEach(m=>m.valor=r2(m.valor)); });
   return {porPlaca, semViagem};
 }
 function resultadoCaminhao(placa, de, ate, linhas, cm){
   const P=normPlaca(placa), cats={}, add=(c,v)=>{ if(v) cats[c]=r2((cats[c]||0)+v); };
-  let fat=0; linhas=linhas||linhasCompet(de,ate); cm=cm||custoMotoristas(de,ate,linhas);
+  let fat=0; linhas=linhas||linhasCompet(de,ate); cm=cm||custoMotoristas(de,ate);
   linhas.forEach(l=>{
     if(l.tipo==='entrada'){
       partesLanc(l).filter(x=>x.placa&&normPlaca(x.placa)===P).forEach(x=>{ fat+=x.ent; });
@@ -2324,13 +2330,13 @@ function resultadoCaminhao(placa, de, ate, linhas, cm){
     }
   });
   add('Manutenção', soma(gastos.filter(g=>normPlaca(g.placa)===P&&naFaixa(g.data,de,ate)),g=>num(g.valor)));
-  const motx=cm.porPlaca[P]||{total:0,mots:{}}; add('Motoristas (pelas viagens)', motx.total);
+  const motx=cm.porPlaca[P]||{total:0,mots:{}}; add('Motoristas (do fechamento)', motx.total);
   const vs=viagens.filter(v=>normPlaca(v.placa)===P&&naFaixa(v.data,de,ate)), km=soma(vs,v=>num(v.km)), desp=r2(soma(Object.values(cats),v=>v));
   fat=r2(fat);
   return {n:vs.length, km, fat, frete:r2(soma(vs,v=>num(v.frete))), cats, desp, res:r2(fat-desp), mot:motx.total, mots:motx.mots, pctMot:fat?Math.round(motx.total/fat*1000)/10:null};
 }
 R.frota = () => {
-  const ym=V.mes, ls=linhasCompet(ym,ym), cm=custoMotoristas(ym,ym,ls);
+  const ym=V.mes, ls=linhasCompet(ym,ym), cm=custoMotoristas(ym,ym);
   const cs=cad.caminhoes.filter(c=>c.ativo!==false||viagens.some(v=>normPlaca(v.placa)===normPlaca(c.placa)&&noMes(v.data,ym)));
   const rs=cs.map(c=>({c, r:resultadoCaminhao(c.placa,ym,ym,ls,cm)})).filter(x=>x.c.ativo!==false||x.r.n||x.r.fat||x.r.desp);
   const grupos=['racao','leite'].map(t=>({t, rs:rs.filter(x=>x.c.tipo===t)})).filter(g=>g.rs.length);
@@ -2360,7 +2366,7 @@ R.frota = () => {
     <div class="tw"><table><thead><tr><th>Caminhão</th><th class="n hide-m">Viagens</th><th class="n hide-m">Km</th><th class="n">Faturamento</th><th class="n hide-m">Despesas</th><th class="n">Motoristas</th><th class="n">Resultado</th><th class="n hide-m">Por km</th></tr></thead>
     <tbody>${g.rs.map(linha).join('')}</tbody>
     <tfoot><tr><td>Total</td><td class="n hide-m">${t.n}</td><td class="n hide-m">${inteiro(t.km)}</td><td class="n money">${brl(t.fat)}</td><td class="n money hide-m">${brl(t.desp)}</td><td class="n">${t.mot?`<span class="money">${brl(t.mot)}</span><div class="muted" style="font-size:12px">${pctTxt_(t.mot,t.fat)}</div>`:'—'}</td><td class="n money ${t.res<0?'neg':''}">${brl(t.res)}</td><td class="n hide-m">${t.km?brl(r2(t.res/t.km)):'—'}</td></tr></tfoot></table></div></div>`; }).join('')||'<div class="panel"><div class="vazio">Nenhum caminhão cadastrado.</div></div>'}
-  <div class="ajuda">Faturamento: recebimentos do caixa ligados ao caminhão (a parte dele nos divididos), no mês do campo “Referente ao mês”. Despesas: tudo do caixa ligado ao caminhão, os descontos do recebimento e os gastos da tela Manutenção. Motoristas: tudo do caixa ligado ao motorista (salário, comissões, extras, vales, 13º, férias…), dividido entre os caminhões pelas viagens que ele fez em cada um no mês; a % é sobre o faturamento do caminhão.</div>`;
+  <div class="ajuda">Faturamento: recebimentos do caixa ligados ao caminhão (a parte dele nos divididos), no mês do campo “Referente ao mês”. Despesas: tudo do caixa ligado ao caminhão, os descontos do recebimento e os gastos da tela Manutenção. Motoristas: vem do Fechamento do mês de cada motorista (fixo + viagens extras + comissões + receitas − faltas), dividido entre os caminhões pelas viagens que ele fez em cada um no mês; a % é sobre o faturamento do caminhão. Mudou o fechamento, muda aqui.</div>`;
 };
 /* Quebra do faturamento: Bruto 100% | cada despesa em % do bruto | Sobra */
 function quebraFat(fat, cats, res){
