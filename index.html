@@ -2302,7 +2302,7 @@ function docViagens(){
    que não está ligado a um caminhão, dividido entre os caminhões pelas viagens que ele fez em cada um naquele mês. */
 function custoMotoristas(de, ate, linhas){
   const pool={}, porPlaca={}, semViagem=[];
-  (linhas||linhasCompet(de,ate)).forEach(l=>{ if(l.tipo==='entrada') return; const v=vincDe(l); if(!v.motoristaId||partesLanc(l).some(x=>x.placa)) return;
+  (linhas||linhasCompet(de,ate)).forEach(l=>{ if(l.tipo==='entrada') return; const v=vincDe(l); if(!v.motoristaId||ehPL(mot(v.motoristaId))||partesLanc(l).some(x=>x.placa)) return;   // sócios (pró-labore) não entram
     const k=v.motoristaId+'|'+mesCompet(l); pool[k]=r2((pool[k]||0)+num(l.valor)); });
   Object.entries(pool).forEach(([k,valor])=>{ const [mid,ym]=k.split('|'), vs=viagens.filter(v=>v.motoristaId===mid&&noMes(v.data,ym)&&normPlaca(v.placa));
     if(!vs.length){ semViagem.push({m:mot(mid), ym, valor}); return; }
