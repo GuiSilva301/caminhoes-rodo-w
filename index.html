@@ -36,6 +36,14 @@ button,input,select,textarea{font:inherit;color:inherit}
 .cx-soma{position:sticky;bottom:12px;z-index:20;display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:var(--ink);color:#fff;padding:10px 16px;border-radius:12px;box-shadow:0 6px 20px rgba(0,0,0,.2);margin:8px 0}
 .cx-soma .btn{background:#fff}
 @media (max-width:900px){ .cx-soma{bottom:84px} }
+.fc-cab,.fc-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}.fc-cab div{font-size:12px;font-weight:700;color:var(--ink3);text-align:center;padding:4px 0}
+.fc-d{min-height:86px;border:1px solid var(--line);border-radius:8px;padding:4px;display:flex;flex-direction:column;gap:3px;min-width:0}.fc-v{border:0}.fc-fds{background:var(--paper)}
+.fc-hoje{outline:2px solid var(--acc)}.fc-n{font-size:12px;font-weight:700;color:var(--ink2)}
+.fc-f{display:block;border:0;border-radius:5px;color:#fff;font-size:11.5px;padding:2px 5px;text-align:left;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;width:100%}
+.fc-e{font-size:11px;border-radius:5px;padding:2px 5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.fc-e.vence{background:#fde8ea;color:var(--wine);font-weight:700}.fc-e.direito{background:#e6f4ee;color:#1f7a5c}
+.fc-leg{display:flex;gap:16px;flex-wrap:wrap;font-size:12.5px;color:var(--ink3);margin-top:10px}.fc-leg i{display:inline-block;width:14px;height:10px;border-radius:3px;vertical-align:middle;padding:0}
+.fc-mes{margin-top:12px}
+@media (max-width:700px){ .fc-d{min-height:54px;padding:2px} .fc-f span,.fc-e span{display:none} .fc-f,.fc-e{height:6px;padding:0} .fc-cab div{font-size:10.5px} }
 .cx-sec{margin-top:6px}.cx-sec h3{font-size:15px;margin:10px 0 8px;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}.cx-sec h3 .muted{font-size:13px;font-weight:500}
 .cx-pagos{margin-top:22px;padding-top:14px;border-top:2px solid var(--line)}.cx-pagos tbody tr[data-id]{opacity:.75}
 .cx-barra{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px}.cx-barra .inp{flex:1;min-width:200px;max-width:360px}
@@ -557,7 +565,7 @@ function ativosNoMes(ym){
 function normalizar(s){
   s=s||{};
   s.motoristas=s.motoristas||[]; s.caminhoes=s.caminhoes||[]; s.lancs=s.lancs||[];
-  s.caixa=s.caixa||{}; s.caixa.saldos=s.caixa.saldos||{}; s.caixa.lancs=s.caixa.lancs||[];
+  s.caixa=s.caixa||{}; s.caixa.saldos=s.caixa.saldos||{}; s.caixa.lancs=s.caixa.lancs||[]; s.ferias=s.ferias||[];
   return s;
 }
 function cadastroInicial(){
@@ -651,10 +659,11 @@ const PAGS = [
   {id:'manutencao', nome:'Manutenção', i:'manutencao', oculto:true},
   {id:'motoristas', nome:'Vales, faltas e folgas', i:'motoristas', oculto:true},
   {id:'pagmot', nome:'Pagamentos', i:'caixa', oculto:true},
+  {id:'ferias', nome:'Férias', i:'motoristas', oculto:true},
   {id:'desempenho', nome:'Desempenho', i:'desempenho', oculto:true}
 ];
 /* Grupos do menu: cada um vira abas no topo da tela */
-const MENU_GRUPOS={cam:[['frota','Resultado'],['manutencao','Manutenção']], mot:[['fechamento','Fechamento do mês'],['motoristas','Vales, faltas e folgas'],['pagmot','Pagamentos']], rel:[['relatorios','Relatórios'],['desempenho','Desempenho dos motoristas']]};
+const MENU_GRUPOS={cam:[['frota','Resultado'],['manutencao','Manutenção']], mot:[['fechamento','Fechamento do mês'],['motoristas','Vales, faltas e folgas'],['pagmot','Pagamentos'],['ferias','Férias']], rel:[['relatorios','Relatórios'],['desempenho','Desempenho dos motoristas']]};
 const grupoDe=id=>Object.keys(MENU_GRUPOS).find(g=>MENU_GRUPOS[g].some(x=>x[0]===id));
 const ativoMenu=p=>p.grupo?grupoDe(pag)===p.grupo:pag===p.id;
 const abasGrupo=()=>{ const g=grupoDe(pag); return g?`<div class="seg abas-g" role="tablist">${MENU_GRUPOS[g].map(([id,n])=>`<button role="tab" class="${pag===id?'on':''}" onclick="ir('${id}')">${n}</button>`).join('')}</div>`:''; };
@@ -2505,6 +2514,84 @@ R.pagmot = () => {
     </tbody><tfoot><tr><td>Total</td><td class="n money hide-m">${brl(soma(x.rs,y=>y.r.fixo))}</td><td class="n money hide-m">${brl(soma(x.rs,y=>y.r.valorExtras+y.r.totComissoes+y.r.totReceitas))}</td><td class="n money">${brl(x.bruto)}</td><td class="n money">${x.desc?'−'+brl(x.desc):'—'}</td><td class="n money">${brl(x.liq)}</td></tr></tfoot></table></div></div>`:''}`;
 };
 
+/* ============================ FÉRIAS ============================
+   Calendário com as férias lançadas (cad.ferias: {id, motoristaId, inicio, fim, obs}) e os vencimentos.
+   A cada 12 meses desde "Férias contam desde" o motorista ganha 30 dias; tem 12 meses para tirar.
+   Os dias lançados descontam do período mais antigo que ainda tem dias.
+   ================================================================ */
+const diasFer=f=>f.inicio&&f.fim&&f.fim>=f.inicio?Math.round((new Date(f.fim+'T12:00')-new Date(f.inicio+'T12:00'))/864e5)+1:0;
+function periodosFerias(m){
+  if(!m.feriasDesde) return [];
+  const hj=hoje(), out=[];
+  for(let k=0;k<60;k++){
+    const ini=dataMaisMeses(m.feriasDesde,12*k); if(ini>dataMaisMeses(hj,12)) break;
+    out.push({k, ini, fim:somaDias(dataMaisMeses(m.feriasDesde,12*(k+1)),-1), limite:somaDias(dataMaisMeses(m.feriasDesde,12*(k+2)),-1), usados:0});
+  }
+  let dias=soma((cad.ferias||[]).filter(f=>f.motoristaId===m.id),diasFer);
+  out.forEach(p=>{ const u=Math.min(30,dias); p.usados=u; dias-=u; p.faltam=30-u; p.fechado=p.fim<hj; p.diasPrazo=Math.round((new Date(p.limite+'T12:00')-new Date(hj+'T12:00'))/864e5); });
+  return out;
+}
+function eventosFerias(){
+  const ev=[];
+  cad.motoristas.filter(m=>!ehPL(m)&&m.ativo!==false).forEach(m=>periodosFerias(m).forEach(p=>{
+    if(p.faltam>0) ev.push({data:p.limite, m, tipo:'vence', p, txt:`Vencem as férias de ${m.nome}`});
+    if(p.fim>=hoje()) ev.push({data:somaDias(p.fim,1), m, tipo:'direito', p, txt:`${m.nome} completa 12 meses (ganha 30 dias)`});
+  }));
+  return ev;
+}
+R.ferias = () => {
+  cad.ferias=cad.ferias||[];
+  const ym=V.mes, [y,mo]=ym.split('-').map(Number), nd=new Date(y,mo,0).getDate(), d0=(new Date(y,mo-1,1).getDay()+6)%7, hj=hoje();
+  const fs=cad.ferias.filter(f=>f.inicio<=ym+'-'+pad(nd)&&f.fim>=ym+'-01'), ev=eventosFerias();
+  const evMes=ev.filter(e=>noMes(e.data,ym)), mots=cad.motoristas.filter(m=>!ehPL(m)&&m.ativo!==false);
+  const cel=[]; for(let i=0;i<d0;i++) cel.push('<div class="fc-d fc-v"></div>');
+  for(let d=1;d<=nd;d++){ const ds=ym+'-'+pad(d), dw=(d0+d-1)%7;
+    const nos=fs.filter(f=>f.inicio<=ds&&f.fim>=ds), es=evMes.filter(e=>e.data===ds);
+    cel.push(`<div class="fc-d ${ds===hj?'fc-hoje':''} ${dw>4?'fc-fds':''}"><span class="fc-n">${d}</span>
+      ${nos.map(f=>{ const m=mot(f.motoristaId); return `<button class="fc-f" style="background:${corDe(m.id)}" title="${esc(m.nome)} de férias (${br(f.inicio)} a ${br(f.fim)})" onclick="formFeriasD('${f.id}')"><span>${esc(m.nome)}</span></button>`; }).join('')}
+      ${es.map(e=>`<div class="fc-e ${e.tipo}" title="${esc(e.txt)}"><span>${e.tipo==='vence'?'⚠ vence ':'✓ '}${esc(e.m.nome)}</span></div>`).join('')}</div>`); }
+  const alertas=ev.filter(e=>e.tipo==='vence'&&e.p.fechado&&e.p.diasPrazo<=90).sort((a,b)=>a.data.localeCompare(b.data));
+  const semData=mots.filter(m=>!m.feriasDesde);
+  const lista=cad.ferias.slice().sort((a,b)=>b.inicio.localeCompare(a.inicio));
+  return `
+  <div class="head"><div><h1>Férias</h1><p>Férias marcadas de cada motorista e quando vencem. Você lança as férias; o vencimento o sistema calcula pela data em que as férias contam.</p></div>
+    <div class="tools">${seletorMes()}<button class="btn" onclick="formFeriasD()">${I.lancar}Lançar férias</button></div></div>
+  ${alertas.length?`<div class="aviso"><div><b>Férias vencendo</b>${alertas.map(e=>`${esc(e.m.nome)}: ${e.p.faltam} dia(s) do período ${br(e.p.ini)} a ${br(e.p.fim)} ${e.p.diasPrazo<0?`<span style="font-weight:700;color:var(--wine)">venceram em ${br(e.data)}</span>`:`vencem em ${br(e.data)} (${e.p.diasPrazo} dias)`}`).join('<br>')}</div></div>`:''}
+  ${semData.length?`<div class="aviso info"><div><b>Sem a data em que as férias contam</b>${semData.map(m=>`<button class="link" onclick="formMot('${m.id}')">${esc(m.nome)}</button>`).join(', ')}. Sem ela, o sistema não mostra quando vencem.</div></div>`:''}
+  <div class="panel"><div class="fc-cab">${['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'].map(d=>`<div>${d}</div>`).join('')}</div><div class="fc-grid">${cel.join('')}</div>
+    <div class="fc-leg"><span><i class="fc-f" style="background:var(--acc)"></i> de férias</span><span><i class="fc-e vence"></i> vencem as férias</span><span><i class="fc-e direito"></i> completa 12 meses</span></div>
+    ${fs.length||evMes.length?`<div class="fc-mes">${fs.map(f=>`<div class="ln"><span><span class="pessoa">${av(mot(f.motoristaId))}${esc(mot(f.motoristaId).nome)}</span> <span class="muted">${br(f.inicio)} a ${br(f.fim)} · ${diasFer(f)} dia(s)${f.obs?' · '+esc(f.obs):''}</span></span><button class="icon-btn" title="Editar" onclick="formFeriasD('${f.id}')">${I.editar}</button></div>`).join('')}
+      ${evMes.map(e=>`<div class="ln"><span>${e.tipo==='vence'?'⚠':'✓'} ${br(e.data)} · ${esc(e.txt)}${e.tipo==='vence'?` <span class="muted">(faltam ${e.p.faltam} dia(s) do período ${br(e.p.ini)} a ${br(e.p.fim)})</span>`:''}</span></div>`).join('')}</div>`:''}</div>
+  <div class="panel"><h2>Situação de cada motorista</h2><div class="tw"><table><thead><tr><th>Motorista</th><th class="hide-m">Férias contam desde</th><th>Dias para tirar</th><th>Próximo vencimento</th></tr></thead><tbody>
+    ${mots.map(m=>{ const ps=periodosFerias(m), ab=ps.filter(p=>p.fechado&&p.faltam>0), prox=ab[0], at=ps.find(p=>!p.fechado);
+      return `<tr><td><span class="pessoa">${av(m)}${esc(m.nome)}</span></td><td class="hide-m">${m.feriasDesde?br(m.feriasDesde):'<button class="link" onclick="formMot(\''+m.id+'\')">informar</button>'}</td>
+        <td>${!m.feriasDesde?'—':ab.length?`<b>${soma(ab,p=>p.faltam)}</b> dia(s)`:'0'}${at?`<div class="muted" style="font-size:12px">completa 12 meses em ${br(somaDias(at.fim,1))}</div>`:''}</td>
+        <td>${prox?`<span class="tag ${prox.diasPrazo<0?'t-bad':prox.diasPrazo<=90?'t-warn':'t-mut'}">${prox.diasPrazo<0?'venceu em ':''}${br(prox.limite)}</span>`:'—'}</td></tr>`; }).join('')}
+    </tbody></table></div></div>
+  ${lista.length?`<div class="panel"><h2>Todas as férias lançadas</h2>${lista.map(f=>`<div class="ln"><span><span class="pessoa">${av(mot(f.motoristaId))}${esc(mot(f.motoristaId).nome)}</span> <span class="muted">${br(f.inicio)} a ${br(f.fim)} · ${diasFer(f)} dia(s)${f.obs?' · '+esc(f.obs):''}</span></span><span><button class="icon-btn" title="Editar" onclick="formFeriasD('${f.id}')">${I.editar}</button><button class="icon-btn" title="Apagar" onclick="apagarFeriasD('${f.id}')">${I.lixo}</button></span></div>`).join('')}</div>`:''}`;
+};
+function formFeriasD(id){
+  cad.ferias=cad.ferias||[];
+  const f=id?cad.ferias.find(x=>x.id===id):{motoristaId:'', inicio:'', fim:'', obs:''}; if(!f) return;
+  const conta=`const fm=this.form, a=fm.ini.value, b=fm.fim.value; document.getElementById('ferDias').textContent=a&&b&&b>=a?(Math.round((new Date(b)-new Date(a))/864e5)+1)+' dia(s)':'';`;
+  abrirModal({titulo:id?'Editar férias':'Lançar férias',
+    corpo:`<div class="fg"><label class="field full"><span>Motorista</span><select class="inp" name="mot" required><option value="">Escolha…</option>${cad.motoristas.filter(m=>!ehPL(m)&&(m.ativo!==false||m.id===f.motoristaId)).map(m=>`<option value="${m.id}" ${m.id===f.motoristaId?'selected':''}>${esc(m.nome)}</option>`).join('')}</select></label>
+      <label class="field"><span>Primeiro dia</span><input class="inp" type="date" name="ini" value="${f.inicio}" onchange="${conta}"></label>
+      <label class="field"><span>Último dia</span><input class="inp" type="date" name="fim" value="${f.fim}" onchange="${conta}"></label>
+      <div class="field full muted" id="ferDias">${diasFer(f)?diasFer(f)+' dia(s)':''}</div>
+      <label class="field full"><span>Observação (opcional)</span><input class="inp" name="obs" value="${esc(f.obs||'')}"></label></div>`,
+    extraFim:id?`<button type="button" class="btn danger" onclick="apagarFeriasD('${id}')">${I.lixo}Apagar</button>`:'',
+    aoConfirmar:fm=>{ const o={motoristaId:fm.mot.value, inicio:fm.ini.value, fim:fm.fim.value, obs:fm.obs.value.trim()};
+      if(!o.motoristaId||!o.inicio||!o.fim){ toast('Escolha o motorista e as datas.',true); return false; }
+      if(o.fim<o.inicio){ toast('O último dia não pode ser antes do primeiro.',true); return false; }
+      const cruza=cad.ferias.find(x=>x.id!==id&&x.motoristaId===o.motoristaId&&x.inicio<=o.fim&&x.fim>=o.inicio);
+      if(cruza){ toast(`Já tem férias dele de ${br(cruza.inicio)} a ${br(cruza.fim)} nesses dias.`,true); return false; }
+      if(id) Object.assign(cad.ferias.find(x=>x.id===id),o); else cad.ferias.push({id:uid(), criado:Date.now(), ...o});
+      V.mes=o.inicio.slice(0,7); salvar(); toast('Férias salvas'); }});
+}
+function apagarFeriasD(id){ const f=(cad.ferias||[]).find(x=>x.id===id); if(!f) return;
+  confirmar('Apagar estas férias?', `${esc(mot(f.motoristaId).nome)}, ${br(f.inicio)} a ${br(f.fim)}.`, 'Apagar', ()=>{ cad.ferias=cad.ferias.filter(x=>x.id!==id); salvar(); toast('Férias apagadas'); }); }
+
 /* ========================== DOCUMENTOS ==========================
    Arquivos guardados (atas, contratos, PDFs…). A lista fica em cad.documentos;
    os arquivos vão para a coleção anexos, como os outros anexos do sistema.
@@ -2764,6 +2851,7 @@ function formMot(id){
     <label class="field"><span data-fixo>${ehPL(m)?'Pró-labore mensal (R$, opcional)':'Salário fixo mensal (R$)'}</span><input class="inp num" name="fixo" inputmode="decimal" value="${fmtInp(m.fixo)}"></label>
     <label class="field"><span>Admissão (opcional)</span><input class="inp" type="date" name="adm" value="${esc(m.admissao||'')}"></label>
     <label class="field"><span>Desligamento</span><input class="inp" type="date" name="des" value="${esc(m.desligamento||'')}"></label>
+    ${ehPL(m)&&id?'':`<label class="field"><span>Férias contam desde</span><input class="inp" type="date" name="ferd" value="${esc(m.feriasDesde||'')}"><span class="ajuda" style="display:block;font-weight:400">Normalmente a data da carteira. Usado só para mostrar quando vencem as férias.</span></label>`}
     <label class="field full"><span>Chave Pix para pagamento (opcional)</span><input class="inp" name="pix" value="${esc(m.pix||'')}" placeholder="CPF, celular, e-mail ou chave aleatória" autocomplete="off"></label>
     <label class="field full"><span>Observação (opcional)</span><textarea class="inp" name="obs" rows="2" placeholder="Ex.: Pix no nome da esposa, Banco do Brasil">${esc(m.obs||'')}</textarea></label></div>
     <div class="ajuda">No mês da admissão ou do desligamento o salário fixo sai proporcional aos dias. Depois do desligamento o motorista some das listas e do fluxo de caixa; o histórico continua guardado. Para cancelar um desligamento, apague a data.</div>
@@ -2785,7 +2873,7 @@ function formMot(id){
       if(f.adm.value&&f.des.value&&f.des.value<f.adm.value){ toast('O desligamento não pode ser antes da admissão.',true); return false; }
       let anexos; try{ anexos=await salvarAnexos('motorista'); }catch(e){ return false; }
       const rk=RK.filter(x=>x.tipo==='pct'?num(x.pct)>0:(num(x.toco)>0||num(x.truck)>0)).map(x=>x.tipo==='pct'?{desde:x.desde||'', tipo:'pct', pct:num(x.pct), placa:x.placa?fmtPlaca(x.placa):''}:{desde:x.desde||'', toco:num(x.toco), truck:num(x.truck)});
-      const o={nome, regraKm:rk, remun:f.remun.value, anexos, pix:f.pix.value.trim(), obs:f.obs.value.trim(), fixo:num(f.fixo.value), ativo:f.ativo.checked, admissao:f.adm.value, desligamento:f.des.value, beneficios:bens.map(b=>({id:b.id,desc:b.desc.trim(),valor:num(b.valor),tipo:b.tipo,desde:b.desde||'',ate:b.ate||''}))};
+      const o={...(f.ferd?{feriasDesde:f.ferd.value}:{}), nome, regraKm:rk, remun:f.remun.value, anexos, pix:f.pix.value.trim(), obs:f.obs.value.trim(), fixo:num(f.fixo.value), ativo:f.ativo.checked, admissao:f.adm.value, desligamento:f.des.value, beneficios:bens.map(b=>({id:b.id,desc:b.desc.trim(),valor:num(b.valor),tipo:b.tipo,desde:b.desde||'',ate:b.ate||''}))};
       if(id) Object.assign(cad.motoristas.find(x=>x.id===id)||m,o); else cad.motoristas.push({id:uid(),...o});
       salvar(); toast('Motorista salvo'); }});
   desenharBen(); desenharRK();
@@ -2821,7 +2909,7 @@ function formDesligar(id){
 }
 function apagarMot(id){
   const m=cad.motoristas.find(x=>x.id===id); if(!m) return;
-  const usado=viagens.some(v=>v.motoristaId===id)||cad.lancs.some(l=>l.motoristaId===id);
+  const usado=viagens.some(v=>v.motoristaId===id)||cad.lancs.some(l=>l.motoristaId===id)||(cad.ferias||[]).some(f=>f.motoristaId===id);
   if(usado){ abrirModal({titulo:'Não dá para apagar', desc:`${esc(m.nome)} tem viagens ou lançamentos gravados. Para tirar das listas, edite e desmarque “Ativo”.`, ok:'', cancelar:'Entendi'}); return; }
   confirmar('Apagar '+esc(m.nome)+'?','O motorista sai do cadastro.','Apagar',()=>{ cad.motoristas=cad.motoristas.filter(x=>x.id!==id); salvar(); toast('Motorista apagado'); });
 }
