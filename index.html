@@ -1673,7 +1673,7 @@ function somaSelCx(){
   marcarValores();
 }
 function linhaCx(l,sd,hj){ const hojeP=!l.pago&&l.tipo!=='entrada'&&l.data===hj, venc=!l.pago&&l.tipo!=='entrada'&&l.data<hj;
-  return `<tr data-id="${esc(l.id)}" data-dia="${l.data}" data-busca="${esc(tiraAc(l.desc+' '+catDe(l)+' '+(vincDe(l).motoristaId?mot(vincDe(l).motoristaId).nome:'')+' '+(vincDe(l).placa||'')).toLowerCase())}" data-valor="${Math.round(num(l.valor)*100)}" class="${hojeP?'cx-hoje':venc?'cx-venc':''}"><td class="dh"><span class="alca" title="Arraste para mudar a ordem" onpointerdown="arrastarCaixa(event)">${I.alca}</span><input type="checkbox" class="cx-sel" title="Selecionar para somar" ${CXSEL.has(l.id)?'checked':''} onchange="selCx('${esc(l.id)}',this.checked)" aria-label="Selecionar para somar"></td><td>${brCurto(l.data)}${hojeP?'<div class="hide-m"><span class="tag t-warn">pagar hoje</span></div>':venc?'<div class="hide-m"><span class="tag t-bad">vencido</span></div>':''}</td><td style="cursor:pointer" onclick="${l.auto?`abrirAuto('${l.id}')`:`formCaixa('${l.id}')`}">${esc(l.desc)}${vincTags(l)}${catDe(l)&&!l.auto?` <span class="tag t-mut">${esc(catDe(l))}</span>`:''}${l.ref&&!l.auto?` <span class="tag t-mut">ref. ${refTxt(l.ref)}</span>`:''}${clipBtn(l.anexos)}${l.auto?` <span class="tag t-acc">${l.auto==='vale'?'dos vales':l.auto==='comissao'?'comissão':'do fechamento'}</span>`:''}${l.ajustado?` <span class="tag t-warn" title="Holerite: ${brl(l.valorHolerite)}">ajustado no caixa</span>`:''}${l.pago?` <span class="tag t-ok nc">${l.tipo==='entrada'?'recebido':'pago'}</span>`:''}${l.obsAjuste?`<div class="muted" style="font-size:12px">${esc(l.obsAjuste)}</div>`:''}<div class="mob money ${l.tipo==='entrada'?'pos':'neg'}" style="font-size:13px">${l.tipo==='entrada'?'+':'−'}${brl(l.valor)}</div></td>
+  return `<tr data-id="${esc(l.id)}" data-dia="${l.data}" data-busca="${esc(tiraAc(l.desc+' '+catDe(l)+' '+(vincDe(l).motoristaId?mot(vincDe(l).motoristaId).nome:'')+' '+(vincDe(l).placa||'')).toLowerCase())}" data-valor="${Math.round(num(l.valor)*100)}" class="${hojeP?'cx-hoje':venc?'cx-venc':''}"><td class="dh"><span class="alca" title="Arraste para mudar a ordem" onpointerdown="arrastarCaixa(event)">${I.alca}</span><input type="checkbox" class="cx-sel" title="Selecionar para somar" ${CXSEL.has(l.id)?'checked':''} onchange="selCx('${esc(l.id)}',this.checked)" aria-label="Selecionar para somar"></td><td>${brCurto(l.data)}${hojeP?'<div class="hide-m"><span class="tag t-warn">pagar hoje</span></div>':venc?'<div class="hide-m"><span class="tag t-bad">vencido</span></div>':''}</td><td style="cursor:pointer" onclick="${l.auto?`abrirAuto('${l.id}')`:`formCaixa('${l.id}')`}">${esc(l.desc)}${vincTags(l)}${catDe(l)&&!l.auto?` <span class="tag t-mut">${esc(catDe(l))}</span>`:''}${l.previsto&&!l.pago?' <span class="tag t-warn">previsto</span>':''}${l.ref&&!l.auto?` <span class="tag t-mut">ref. ${refTxt(l.ref)}</span>`:''}${clipBtn(l.anexos)}${l.auto?` <span class="tag t-acc">${l.auto==='vale'?'dos vales':l.auto==='comissao'?'comissão':'do fechamento'}</span>`:''}${l.ajustado?` <span class="tag t-warn" title="Holerite: ${brl(l.valorHolerite)}">ajustado no caixa</span>`:''}${l.pago?` <span class="tag t-ok nc">${l.tipo==='entrada'?'recebido':'pago'}</span>`:''}${l.obsAjuste?`<div class="muted" style="font-size:12px">${esc(l.obsAjuste)}</div>`:''}<div class="mob money ${l.tipo==='entrada'?'pos':'neg'}" style="font-size:13px">${l.tipo==='entrada'?'+':'−'}${brl(l.valor)}</div></td>
       <td class="n money hide-m ${l.tipo==='entrada'?'pos':'neg'}">${l.tipo==='entrada'?'+':'−'}${brl(l.valor)}</td>
       <td class="n money ${sd<0?'neg':''}"><b>${brl(sd)}</b></td>
       <td class="hide-m"><label style="display:inline-flex;gap:6px;align-items:center;cursor:pointer;font-size:13px"><input type="checkbox" class="chk" ${l.pago?'checked':''} onchange="marcarPago('${l.id}',this.checked)">${l.tipo==='entrada'?'recebido':'pago'}</label></td>
@@ -1694,9 +1694,9 @@ R.caixa = () => {
     <div class="sd ${c.atual<0?'neg':''}"><div class="l">${ym===mesAtual()?'Tenho agora':ym<mesAtual()?'Fiquei com (pelo que foi pago)':'Com o que já está pago'}</div><div class="v money">${brl(c.atual)}</div>
       <div class="s">Começo do mês + o que já foi recebido − o que já foi pago (linhas marcadas como pagas).</div></div>
     ${c.prev.mesInteiro?`<div class="sd fim ${c.fim<0?'neg':''}"><div class="l">Vou ter no fim do mês</div><div class="v money">${brl(c.fim)}</div>
-      <div class="s">${c.aPagar?`falta pagar ${brl(c.aPagar)}`:'nada a pagar'}${c.aReceber?` · falta receber ${brl(c.aReceber)}`:''}${c.menor&&c.menor.saldo<c.fim?` · menor saldo ${brl(c.menor.saldo)} em ${brCurto(c.menor.data)}`:''}</div></div>`
+      <div class="s">${c.aPagar?`falta pagar ${brl(c.aPagar)}`:'nada a pagar'}${c.aReceber?` · falta receber ${brl(c.aReceber)}`:''}${(()=>{ const pv=r2(soma(c.linhas.filter(l=>l.previsto&&!l.pago),l=>(l.tipo==='entrada'?1:-1)*num(l.valor))); return pv?` · ${brl(Math.abs(pv))} previsto`:''; })()}${c.menor&&c.menor.saldo<c.fim?` · menor saldo ${brl(c.menor.saldo)} em ${brCurto(c.menor.data)}`:''}</div></div>`
     :`<div class="sd fim ${c.prev.saldo<0?'neg':''}"><div class="l">Vou ter até dia ${c.prev.dia} <button class="link" style="font-size:12px" onclick="formConfigCaixa()">mudar</button></div><div class="v money">${brl(c.prev.saldo)}</div>
-      <div class="s">${c.prev.aPagar?`falta pagar ${brl(c.prev.aPagar)} até ${brCurto(c.prev.data)}`:`nada a pagar até ${brCurto(c.prev.data)}`}${c.prev.aReceber?` · falta receber ${brl(c.prev.aReceber)}`:''} · no fim do mês: <b class="${c.fim<0?'neg':''}">${brl(c.fim)}</b></div></div>`}
+      <div class="s">${c.prev.aPagar?`falta pagar ${brl(c.prev.aPagar)} até ${brCurto(c.prev.data)}`:`nada a pagar até ${brCurto(c.prev.data)}`}${c.prev.aReceber?` · falta receber ${brl(c.prev.aReceber)}`:''}${(()=>{ const pv=r2(soma(c.linhas.filter(l=>l.previsto&&!l.pago&&l.data<=c.prev.data),l=>(l.tipo==='entrada'?1:-1)*num(l.valor))); return pv?` · ${brl(Math.abs(pv))} ${pv>0?'a receber':'a pagar'} é previsto`:''; })()} · no fim do mês: <b class="${c.fim<0?'neg':''}">${brl(c.fim)}</b></div></div>`}
   </div>
   <div class="faixa f3">
     <div style="cursor:pointer" onclick="formSaldo()"><div class="l">Começou o mês com ${I.editar}</div><div class="v money">${c.temInicio?brl(c.inicio):'<span class="muted">—</span>'}</div><div class="s">toque para mudar</div></div>
@@ -1886,6 +1886,7 @@ function formCaixa(id){
       <div class="field full ajuda" id="parcPrev" style="margin-top:-4px"></div>
     </div>${id?`<div class="ajuda" style="margin:-6px 0 10px">Para dividir este lançamento em parcelas, coloque o número de parcelas: ele vira a 1ª e as outras caem nos meses seguintes.</div>`:''}`}
     <label class="toggle"><input type="checkbox" name="pago" ${l.pago?'checked':''}> Já foi pago / recebido</label>
+    <label class="toggle"><input type="checkbox" name="previsto" ${l.previsto?'checked':''}> Valor previsto <span class="muted" style="font-weight:400">(ainda não é o valor exato; marque quando for uma estimativa, como o recebimento dos caminhões)</span></label>
     ${(()=>{ const gs=manutDoLanc(l), g0=gs[0]||{}; return `<div id="cxManutBox" style="${l.tipo==='entrada'?'display:none':''}">
       <label class="field" style="max-width:340px"><span>Categoria</span><select class="inp" name="cat" onchange="$('cxManut').style.display=this.value==='Manutenção'?'':'none'" oninput="this.dataset.mexeu=1"><option value="">— escolha —</option>${CATS_DESP.map(c=>`<option ${catDe(l)===c||(!catDe(l)&&!id&&false)?'selected':''}>${c}</option>`).join('')}</select>
         <span class="ajuda" style="display:block;font-weight:400">Manutenção com caminhão cai sozinha na tela Manutenção.</span></label>
@@ -1913,7 +1914,7 @@ function formCaixa(id){
         f.vPlaca.value='';
       }
       const vinc={}; if(f.vPlaca.value) vinc.placa=fmtPlaca(f.vPlaca.value); if(f.vMot.value) vinc.motoristaId=f.vMot.value; if(f.vTxt.value.trim()) vinc.texto=f.vTxt.value.trim();
-      const o={tipo:f.tipo.value, cat:f.tipo.value==='saida'&&f.cat?f.cat.value:'', desc:f.desc.value.trim(), data:f.data.value, valor:num(f.valor.value), pago:f.pago.checked, ref:f.ref.value||'', vinc:Object.keys(vinc).length?vinc:null, rateio:rat.map(r=>r.placa?{placa:fmtPlaca(r.placa), valor:r2(num(r.valor))}:{placa:'', nome:String(r.nome).trim(), valor:r2(num(r.valor))}),
+      const o={tipo:f.tipo.value, cat:f.tipo.value==='saida'&&f.cat?f.cat.value:'', desc:f.desc.value.trim(), data:f.data.value, valor:num(f.valor.value), pago:f.pago.checked, previsto:!!(f.previsto&&f.previsto.checked&&!f.pago.checked), ref:f.ref.value||'', vinc:Object.keys(vinc).length?vinc:null, rateio:rat.map(r=>r.placa?{placa:fmtPlaca(r.placa), valor:r2(num(r.valor))}:{placa:'', nome:String(r.nome).trim(), valor:r2(num(r.valor))}),
         descontos:ds.map(d=>({desc:String(d.desc).trim(), valor:r2(num(d.valor)), placa:d.placa?fmtPlaca(d.placa):''})), bruto};
       if(!o.desc||!o.data){ toast('Preencha a descrição e o dia.',true); return false; }
       if(o.valor<=0){ toast(ds.length?'Os descontos são maiores que o valor bruto.':'Informe o valor.',true); return false; }
@@ -2029,7 +2030,15 @@ function gravarAgenda(){
 }
 function marcarPago(id,on){
   if(/^(sal|ext|com|vale):/.test(id)){ cad.caixa.pagosAuto=cad.caixa.pagosAuto||{}; cad.caixa.pagosAuto[id]=on; salvar(); render(); return; }
-  const l=cad.caixa.lancs.find(x=>x.id===id); if(!l) return; l.pago=on; salvar(); render(); }
+  const l=cad.caixa.lancs.find(x=>x.id===id); if(!l) return;
+  if(on&&l.previsto){   // valor era previsto: confirma o valor de verdade ao marcar como pago/recebido
+    render();
+    setTimeout(()=>abrirModal({titulo:l.tipo==='entrada'?'Quanto foi recebido?':'Quanto foi pago?', desc:`${esc(l.desc)} estava com valor previsto de ${brl(l.valor)}. Confirme o valor certo.`,
+      corpo:`<label class="field"><span>Valor (R$)</span><input class="inp num" name="v" inputmode="decimal" value="${fmtInp(l.valor)}"></label>`,
+      aoConfirmar:f=>{ const v=num(f.v.value); if(!(v>0)){ toast('Informe o valor.',true); return false; } l.valor=r2(v); l.previsto=false; l.pago=true; salvar(); render(); toast('Marcado e valor confirmado'); }}),0);
+    return;
+  }
+  l.pago=on; if(on) l.previsto=false; salvar(); render(); }
 function abrirAuto(id){
   const l=caixaAuto(V.mes).find(x=>x.id===id); if(!l) return;
   const nome=esc(mot(l.motoristaId).nome), orig=l.ajustado?l.valorHolerite:l.valor;
