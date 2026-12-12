@@ -2477,30 +2477,30 @@ function detalheCaminhao(c,ym){
 }
 
 /* ===================== PAGAMENTOS DOS MOTORISTAS =====================
-   Tudo o que o fluxo de caixa tem ligado a cada motorista (salário, comissões, vales, 13º, férias, acertos…), no ano. */
-function pagamentosMot(ano){
-  const out=[], vistos=new Set();
-  Array.from({length:12},(_,i)=>ano+'-'+pad(i+1)).forEach(m=>caixaMes(m).linhas.forEach(l=>{ const v=vincDe(l); if(l.tipo==='entrada'||!v.motoristaId||vistos.has(l.id)) return; vistos.add(l.id); out.push(l); }));
-  return out;
+   Vem só do FECHAMENTO DO MÊS (holerite) de cada motorista: total a receber, descontos e líquido, mês a mês.
+   Não lê o fluxo de caixa. Meses: do primeiro mês com viagens no sistema até o mês atual. */
+function mesesPagMot(ano){
+  const ini=viagens.reduce((a,v)=>v.data&&v.data.slice(0,7)<a?v.data.slice(0,7):a, mesAtual());
+  const de=[ano+'-01', ini].sort().pop(), ate=[ano+'-12', mesAtual()].sort()[0];
+  return de>ate?[]:mesesEntre(de,ate);
 }
-const tipoPag=l=>l.auto==='salario'?'Salário':l.auto==='extras'?'Viagens extras':l.auto==='comissao'?'Comissão':l.auto==='vale'?'Vale':/^13|13º/i.test(l.desc)?'13º':/f[ée]rias/i.test(l.desc)?'Férias':catDe(l)||'Outros';
 R.pagmot = () => {
-  const ano=V.pmAno||hoje().slice(0,4), ls=pagamentosMot(ano), ms=cad.motoristas.filter(m=>ls.some(l=>vincDe(l).motoristaId===m.id));
-  const sel=V.pmMot&&ms.some(m=>m.id===V.pmMot)?V.pmMot:'';
-  const lin=ms.map(m=>{ const a=ls.filter(l=>vincDe(l).motoristaId===m.id); return {m, pago:r2(soma(a.filter(l=>l.pago),l=>l.valor)), aberto:r2(soma(a.filter(l=>!l.pago),l=>l.valor)), n:a.length}; });
-  const meus=sel?ls.filter(l=>vincDe(l).motoristaId===sel).sort((a,b)=>b.data.localeCompare(a.data)):[];
-  const porTipo=sel?Object.entries(meus.reduce((o,l)=>{ const t=tipoPag(l); o[t]=r2((o[t]||0)+num(l.valor)); return o; },{})).sort((a,b)=>b[1]-a[1]):[];
+  const ano=V.pmAno||hoje().slice(0,4), ms=mesesPagMot(ano);
+  const mots=cad.motoristas.filter(m=>!ehPL(m)&&ms.some(ym=>ativosNoMes(ym).some(x=>x.id===m.id)));
+  const lin=mots.map(m=>{ const rs=ms.filter(ym=>ativosNoMes(ym).some(x=>x.id===m.id)).map(ym=>({ym, r:calcMes(m.id,ym)}));
+    return {m, rs, bruto:r2(soma(rs,x=>x.r.bruto)), desc:r2(soma(rs,x=>x.r.totDesc)), liq:r2(soma(rs,x=>x.r.liquido))}; });
+  const sel=V.pmMot&&lin.some(x=>x.m.id===V.pmMot)?V.pmMot:'', x=lin.find(y=>y.m.id===sel);
   return `
-  <div class="head"><div><h1>Pagamentos dos motoristas</h1><p>Tudo o que saiu (ou vai sair) do fluxo de caixa ligado a cada motorista em ${ano}: salário, comissões, vales, 13º, férias e acertos.</p></div>
+  <div class="head"><div><h1>Pagamentos dos motoristas</h1><p>Direto do Fechamento do mês de cada motorista${ms.length?`, de ${mesNome(ms[0])} a ${mesNome(ms[ms.length-1])}`:''}: total a receber, descontos e líquido. Mudou o fechamento, muda aqui.</p></div>
     <div class="tools">${botaoOlho()}<div class="mesnav"><button class="icon-btn" onclick="V.pmAno=String(+('${ano}')-1);render()" aria-label="Ano anterior">${I.esq}</button><span class="lbl">${ano}</span><button class="icon-btn" onclick="V.pmAno=String(+('${ano}')+1);render()" aria-label="Próximo ano">${I.dir}</button></div></div></div>
-  <div class="panel"><div class="tw"><table><thead><tr><th>Motorista</th><th class="n">Já pago</th><th class="n">A pagar</th><th class="n hide-m">Total no ano</th></tr></thead><tbody>
-    ${lin.map(x=>`<tr style="cursor:pointer${x.m.id===sel?';background:var(--paper)':''}" onclick="V.pmMot=V.pmMot==='${x.m.id}'?'':'${x.m.id}';render()"><td><span class="pessoa">${av(x.m)}${esc(x.m.nome)}</span></td><td class="n money">${brl(x.pago)}</td><td class="n money ${x.aberto?'neg':''}">${x.aberto?brl(x.aberto):'—'}</td><td class="n money hide-m"><b>${brl(r2(x.pago+x.aberto))}</b></td></tr>`).join('')||`<tr><td colspan="4" class="muted">Nada ligado a motorista em ${ano}.</td></tr>`}
-    </tbody>${lin.length>1?`<tfoot><tr><td>Total</td><td class="n money">${brl(soma(lin,x=>x.pago))}</td><td class="n money">${brl(soma(lin,x=>x.aberto))}</td><td class="n money hide-m">${brl(soma(lin,x=>x.pago+x.aberto))}</td></tr></tfoot>`:''}</table></div>
-    <div class="ajuda">Toque num motorista para ver cada pagamento. Para um pagamento aparecer aqui, escolha o motorista no lançamento do fluxo de caixa.</div></div>
-  ${sel?`<div class="panel"><div class="panel-h"><div><h2>${esc(mot(sel).nome)} · ${ano}</h2><p class="sub">${porTipo.map(([t,v])=>`${t}: ${brl(v)}`).join(' · ')}</p></div></div>
-    <div class="tw"><table><thead><tr><th>Dia</th><th>Tipo</th><th>Descrição</th><th class="n">Valor</th><th class="hide-m"></th></tr></thead><tbody>
-    ${meus.map(l=>`<tr style="cursor:pointer" onclick="V.mes='${l.data.slice(0,7)}';${l.auto?`ir('caixa');abrirAuto('${l.id}')`:`ir('caixa');formCaixa('${l.id}')`}"><td>${br(l.data)}</td><td><span class="tag t-mut">${tipoPag(l)}</span></td><td>${esc(l.desc)}</td><td class="n money">${brl(l.valor)}</td><td class="hide-m">${l.pago?'<span class="tag t-ok">pago</span>':'<span class="tag t-warn">a pagar</span>'}</td></tr>`).join('')}
-    </tbody></table></div></div>`:''}`;
+  <div class="panel"><div class="tw"><table><thead><tr><th>Motorista</th><th class="n hide-m">Meses</th><th class="n">Total a receber</th><th class="n hide-m">Descontos</th><th class="n">Líquido</th></tr></thead><tbody>
+    ${lin.map(y=>`<tr style="cursor:pointer${y.m.id===sel?';background:var(--paper)':''}" onclick="V.pmMot=V.pmMot==='${y.m.id}'?'':'${y.m.id}';render()"><td><span class="pessoa">${av(y.m)}${esc(y.m.nome)}</span></td><td class="n hide-m">${y.rs.length}</td><td class="n money">${brl(y.bruto)}</td><td class="n money neg hide-m">${y.desc?'−'+brl(y.desc):'—'}</td><td class="n money"><b>${brl(y.liq)}</b></td></tr>`).join('')||`<tr><td colspan="5" class="muted">Nenhum fechamento em ${ano}.</td></tr>`}
+    </tbody>${lin.length>1?`<tfoot><tr><td>Total</td><td class="hide-m"></td><td class="n money">${brl(soma(lin,y=>y.bruto))}</td><td class="n money hide-m">${brl(soma(lin,y=>y.desc))}</td><td class="n money">${brl(soma(lin,y=>y.liq))}</td></tr></tfoot>`:''}</table></div>
+    <div class="ajuda">Toque num motorista para ver mês a mês. Sócios (pró-labore) não aparecem.</div></div>
+  ${x?`<div class="panel"><div class="panel-h"><div><h2>${esc(x.m.nome)} · ${ano}</h2><p class="sub">Toque num mês para abrir o fechamento.</p></div></div>
+    <div class="tw"><table><thead><tr><th>Mês</th><th class="n hide-m">Fixo</th><th class="n hide-m">Comissões e extras</th><th class="n">Total a receber</th><th class="n">Descontos</th><th class="n">Líquido</th></tr></thead><tbody>
+    ${x.rs.map(({ym,r})=>`<tr style="cursor:pointer" onclick="V.mes='${ym}';V.abertos={};V.abertos['${x.m.id}']=true;ir('fechamento')"><td>${mesNomeCap(ym)}</td><td class="n money hide-m">${brl(r.fixo)}</td><td class="n money hide-m">${brl(r2(r.valorExtras+r.totComissoes+r.totReceitas))}</td><td class="n money">${brl(r.bruto)}</td><td class="n money neg">${r.totDesc?'−'+brl(r.totDesc):'—'}</td><td class="n money"><b>${brl(r.liquido)}</b></td></tr>`).join('')}
+    </tbody><tfoot><tr><td>Total</td><td class="n money hide-m">${brl(soma(x.rs,y=>y.r.fixo))}</td><td class="n money hide-m">${brl(soma(x.rs,y=>y.r.valorExtras+y.r.totComissoes+y.r.totReceitas))}</td><td class="n money">${brl(x.bruto)}</td><td class="n money">${x.desc?'−'+brl(x.desc):'—'}</td><td class="n money">${brl(x.liq)}</td></tr></tfoot></table></div></div>`:''}`;
 };
 
 /* ========================== DOCUMENTOS ==========================
