@@ -2478,9 +2478,11 @@ function detalheCaminhao(c,ym){
 
 /* ===================== PAGAMENTOS DOS MOTORISTAS =====================
    Vem só do FECHAMENTO DO MÊS (holerite) de cada motorista: total a receber, descontos e líquido, mês a mês.
-   Não lê o fluxo de caixa. Meses: do primeiro mês com viagens no sistema até o mês atual. */
+   Não lê o fluxo de caixa. Meses: do primeiro mês com lançamento no fechamento até o mês atual (o mês atual ainda em aberto). */
 function mesesPagMot(ano){
-  const ini=viagens.reduce((a,v)=>v.data&&v.data.slice(0,7)<a?v.data.slice(0,7):a, mesAtual());
+  // começa no primeiro mês com algo lançado no fechamento (vale, comissão, falta…); sem nada, no primeiro mês com viagens
+  const doLanc=cad.lancs.reduce((a,l)=>l.data&&l.data.slice(0,7)<a?l.data.slice(0,7):a, mesAtual());
+  const ini=cad.lancs.length?doLanc:viagens.reduce((a,v)=>v.data&&v.data.slice(0,7)<a?v.data.slice(0,7):a, mesAtual());
   const de=[ano+'-01', ini].sort().pop(), ate=[ano+'-12', mesAtual()].sort()[0];
   return de>ate?[]:mesesEntre(de,ate);
 }
@@ -2499,7 +2501,7 @@ R.pagmot = () => {
     <div class="ajuda">Toque num motorista para ver mês a mês. Sócios (pró-labore) não aparecem.</div></div>
   ${x?`<div class="panel"><div class="panel-h"><div><h2>${esc(x.m.nome)} · ${ano}</h2><p class="sub">Toque num mês para abrir o fechamento.</p></div></div>
     <div class="tw"><table><thead><tr><th>Mês</th><th class="n hide-m">Fixo</th><th class="n hide-m">Comissões e extras</th><th class="n">Total a receber</th><th class="n">Descontos</th><th class="n">Líquido</th></tr></thead><tbody>
-    ${x.rs.map(({ym,r})=>`<tr style="cursor:pointer" onclick="V.mes='${ym}';V.abertos={};V.abertos['${x.m.id}']=true;ir('fechamento')"><td>${mesNomeCap(ym)}</td><td class="n money hide-m">${brl(r.fixo)}</td><td class="n money hide-m">${brl(r2(r.valorExtras+r.totComissoes+r.totReceitas))}</td><td class="n money">${brl(r.bruto)}</td><td class="n money neg">${r.totDesc?'−'+brl(r.totDesc):'—'}</td><td class="n money"><b>${brl(r.liquido)}</b></td></tr>`).join('')}
+    ${x.rs.map(({ym,r})=>`<tr style="cursor:pointer" onclick="V.mes='${ym}';V.abertos={};V.abertos['${x.m.id}']=true;ir('fechamento')"><td>${mesNomeCap(ym)}${ym===mesAtual()?' <span class="tag t-mut">em aberto</span>':''}</td><td class="n money hide-m">${brl(r.fixo)}</td><td class="n money hide-m">${brl(r2(r.valorExtras+r.totComissoes+r.totReceitas))}</td><td class="n money">${brl(r.bruto)}</td><td class="n money neg">${r.totDesc?'−'+brl(r.totDesc):'—'}</td><td class="n money"><b>${brl(r.liquido)}</b></td></tr>`).join('')}
     </tbody><tfoot><tr><td>Total</td><td class="n money hide-m">${brl(soma(x.rs,y=>y.r.fixo))}</td><td class="n money hide-m">${brl(soma(x.rs,y=>y.r.valorExtras+y.r.totComissoes+y.r.totReceitas))}</td><td class="n money">${brl(x.bruto)}</td><td class="n money">${x.desc?'−'+brl(x.desc):'—'}</td><td class="n money">${brl(x.liq)}</td></tr></tfoot></table></div></div>`:''}`;
 };
 
