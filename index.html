@@ -2534,8 +2534,8 @@ function periodosFerias(m){
 function eventosFerias(){
   const ev=[];
   cad.motoristas.filter(m=>!ehPL(m)&&m.ativo!==false).forEach(m=>periodosFerias(m).forEach(p=>{
-    if(p.faltam>0) ev.push({data:p.limite, m, tipo:'vence', p, txt:`Vencem as férias de ${m.nome}`});
-    if(p.fim>=hoje()) ev.push({data:somaDias(p.fim,1), m, tipo:'direito', p, txt:`${m.nome} completa 12 meses (ganha 30 dias)`});
+    if(p.faltam>0) ev.push({data:p.limite, m, tipo:'vence', p, txt:`Prazo final para dar as férias de ${m.nome}`});
+    if(p.fim>=hoje()) ev.push({data:p.fim, m, tipo:'direito', p, txt:`Férias de ${m.nome} vencem (completa 1 ano e ganha 30 dias)`});
   }));
   return ev;
 }
@@ -2549,24 +2549,25 @@ R.ferias = () => {
     const nos=fs.filter(f=>f.inicio<=ds&&f.fim>=ds), es=evMes.filter(e=>e.data===ds);
     cel.push(`<div class="fc-d ${ds===hj?'fc-hoje':''} ${dw>4?'fc-fds':''}"><span class="fc-n">${d}</span>
       ${nos.map(f=>{ const m=mot(f.motoristaId); return `<button class="fc-f" style="background:${corDe(m.id)}" title="${esc(m.nome)} de férias (${br(f.inicio)} a ${br(f.fim)})" onclick="formFeriasD('${f.id}')"><span>${esc(m.nome)}</span></button>`; }).join('')}
-      ${es.map(e=>`<div class="fc-e ${e.tipo}" title="${esc(e.txt)}"><span>${e.tipo==='vence'?'⚠ vence ':'✓ '}${esc(e.m.nome)}</span></div>`).join('')}</div>`); }
+      ${es.map(e=>`<div class="fc-e ${e.tipo}" title="${esc(e.txt)}"><span>${e.tipo==='vence'?'⚠ prazo ':'✓ vence '}${esc(e.m.nome)}</span></div>`).join('')}</div>`); }
   const alertas=ev.filter(e=>e.tipo==='vence'&&e.p.fechado&&e.p.diasPrazo<=90).sort((a,b)=>a.data.localeCompare(b.data));
   const semData=mots.filter(m=>!m.feriasDesde);
   const lista=cad.ferias.slice().sort((a,b)=>b.inicio.localeCompare(a.inicio));
   return `
   <div class="head"><div><h1>Férias</h1><p>Férias marcadas de cada motorista e quando vencem. Você lança as férias; o vencimento o sistema calcula pela data em que as férias contam.</p></div>
     <div class="tools">${seletorMes()}<button class="btn" onclick="formFeriasD()">${I.lancar}Lançar férias</button></div></div>
-  ${alertas.length?`<div class="aviso"><div><b>Férias vencendo</b>${alertas.map(e=>`${esc(e.m.nome)}: ${e.p.faltam} dia(s) do período ${br(e.p.ini)} a ${br(e.p.fim)} ${e.p.diasPrazo<0?`<span style="font-weight:700;color:var(--wine)">venceram em ${br(e.data)}</span>`:`vencem em ${br(e.data)} (${e.p.diasPrazo} dias)`}`).join('<br>')}</div></div>`:''}
+  ${alertas.length?`<div class="aviso"><div><b>Prazo para dar férias chegando</b>${alertas.map(e=>`${esc(e.m.nome)}: ${e.p.faltam} dia(s) do período ${br(e.p.ini)} a ${br(e.p.fim)} ${e.p.diasPrazo<0?`<span style="font-weight:700;color:var(--wine)">o prazo para dar acabou em ${br(e.data)}</span>`:`precisam ser dados até ${br(e.data)} (${e.p.diasPrazo} dias)`}`).join('<br>')}</div></div>`:''}
   ${semData.length?`<div class="aviso info"><div><b>Sem a data em que as férias contam</b>${semData.map(m=>`<button class="link" onclick="formMot('${m.id}')">${esc(m.nome)}</button>`).join(', ')}. Sem ela, o sistema não mostra quando vencem.</div></div>`:''}
   <div class="panel"><div class="fc-cab">${['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'].map(d=>`<div>${d}</div>`).join('')}</div><div class="fc-grid">${cel.join('')}</div>
-    <div class="fc-leg"><span><i class="fc-f" style="background:var(--acc)"></i> de férias</span><span><i class="fc-e vence"></i> vencem as férias</span><span><i class="fc-e direito"></i> completa 12 meses</span></div>
+    <div class="fc-leg"><span><i class="fc-f" style="background:var(--acc)"></i> de férias</span><span><i class="fc-e direito"></i> férias vencem (completa 1 ano)</span><span><i class="fc-e vence"></i> prazo final para dar as férias</span></div>
     ${fs.length||evMes.length?`<div class="fc-mes">${fs.map(f=>`<div class="ln"><span><span class="pessoa">${av(mot(f.motoristaId))}${esc(mot(f.motoristaId).nome)}</span> <span class="muted">${br(f.inicio)} a ${br(f.fim)} · ${diasFer(f)} dia(s)${f.obs?' · '+esc(f.obs):''}</span></span><button class="icon-btn" title="Editar" onclick="formFeriasD('${f.id}')">${I.editar}</button></div>`).join('')}
       ${evMes.map(e=>`<div class="ln"><span>${e.tipo==='vence'?'⚠':'✓'} ${br(e.data)} · ${esc(e.txt)}${e.tipo==='vence'?` <span class="muted">(faltam ${e.p.faltam} dia(s) do período ${br(e.p.ini)} a ${br(e.p.fim)})</span>`:''}</span></div>`).join('')}</div>`:''}</div>
-  <div class="panel"><h2>Situação de cada motorista</h2><div class="tw"><table><thead><tr><th>Motorista</th><th class="hide-m">Férias contam desde</th><th>Dias para tirar</th><th>Próximo vencimento</th></tr></thead><tbody>
+  <div class="panel"><h2>Situação de cada motorista</h2><div class="tw"><table><thead><tr><th>Motorista</th><th class="hide-m">Férias contam desde</th><th>Dias para tirar</th><th>Férias vencem em</th><th class="hide-m">Tirar os dias até</th></tr></thead><tbody>
     ${mots.map(m=>{ const ps=periodosFerias(m), ab=ps.filter(p=>p.fechado&&p.faltam>0), prox=ab[0], at=ps.find(p=>!p.fechado);
       return `<tr><td><span class="pessoa">${av(m)}${esc(m.nome)}</span></td><td class="hide-m">${m.feriasDesde?br(m.feriasDesde):'<button class="link" onclick="formMot(\''+m.id+'\')">informar</button>'}</td>
-        <td>${!m.feriasDesde?'—':ab.length?`<b>${soma(ab,p=>p.faltam)}</b> dia(s)`:'0'}${at?`<div class="muted" style="font-size:12px">completa 12 meses em ${br(somaDias(at.fim,1))}</div>`:''}</td>
-        <td>${prox?`<span class="tag ${prox.diasPrazo<0?'t-bad':prox.diasPrazo<=90?'t-warn':'t-mut'}">${prox.diasPrazo<0?'venceu em ':''}${br(prox.limite)}</span>`:'—'}</td></tr>`; }).join('')}
+        <td>${!m.feriasDesde?'—':ab.length?`<b>${soma(ab,p=>p.faltam)}</b> dia(s)`:'0'}</td>
+        <td>${prox?br(prox.fim):at?br(at.fim):'—'}</td>
+        <td class="hide-m">${prox?`<span class="tag ${prox.diasPrazo<0?'t-bad':prox.diasPrazo<=90?'t-warn':'t-mut'}">${prox.diasPrazo<0?'acabou em ':''}${br(prox.limite)}</span>`:at?br(at.limite):'—'}</td></tr>`; }).join('')}
     </tbody></table></div></div>
   ${lista.length?`<div class="panel"><h2>Todas as férias lançadas</h2>${lista.map(f=>`<div class="ln"><span><span class="pessoa">${av(mot(f.motoristaId))}${esc(mot(f.motoristaId).nome)}</span> <span class="muted">${br(f.inicio)} a ${br(f.fim)} · ${diasFer(f)} dia(s)${f.obs?' · '+esc(f.obs):''}</span></span><span><button class="icon-btn" title="Editar" onclick="formFeriasD('${f.id}')">${I.editar}</button><button class="icon-btn" title="Apagar" onclick="apagarFeriasD('${f.id}')">${I.lixo}</button></span></div>`).join('')}</div>`:''}`;
 };
