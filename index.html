@@ -2448,7 +2448,7 @@ R.frota = () => {
   const T=tot(rs), semRef=cad.caixa.lancs.some(l=>l.tipo==='entrada'&&!l.ref);
   const linha=x=>{ const r=x.r, ab=V.frAberto===x.c.placa, kmv=r.km?r2(r.res/r.km):null;
     return `<tr style="cursor:pointer" onclick="V.frAberto=V.frAberto==='${esc(x.c.placa)}'?'':'${esc(x.c.placa)}';render()"><td>${placaTag(x.c.placa)}${x.c.modelo?` <span class="muted" style="font-size:12px">${esc(x.c.modelo)}</span>`:''}</td>
-      <td class="n hide-m">${r.n||'—'}</td><td class="n hide-m">${r.km?inteiro(r.km):'—'}</td><td class="n money pos">${r.fat?brl(r.fat):'—'}</td><td class="n money neg hide-m">${r.desp?brl(r.desp):'—'}</td>
+      <td class="n hide-m">${r.n||'—'}</td><td class="n hide-m">${r.km?inteiro(r.km):'—'}</td><td class="n money pos">${r.fat?brl(r.fat):'—'}</td><td class="n money neg hide-m">${r.desp?brl(r.desp):'—'}${r.cats['Combustível']?`<div class="muted" style="font-size:12px">combustível ${pctTxt_(r.cats['Combustível'],r.fat)}</div>`:''}</td>
       <td class="n">${r.mot?`<span class="money">${brl(r.mot)}</span><div class="muted" style="font-size:12px">${pctTxt_(r.mot,r.fat)} do faturado</div>`:'—'}</td>
       <td class="n money ${r.res<0?'neg':''}"><b>${brl(r.res)}</b></td><td class="n hide-m">${kmv!=null?brl(kmv):'—'}</td></tr>
       ${ab?`<tr class="fr-det"><td colspan="8">${detalheCaminhao(x.c,ym)}</td></tr>`:''}`; };
