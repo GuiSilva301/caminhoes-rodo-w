@@ -79,6 +79,15 @@ textarea.inp{min-height:110px;resize:vertical;font-family:ui-monospace,Menlo,Con
 .btn.ghost:hover{background:var(--accbg)}
 .btn.danger{background:var(--surface);color:var(--wine);border-color:var(--line2)}
 .btn.danger:hover{background:var(--winebg)}
+.din-g{display:grid;grid-template-columns:1fr 1fr;gap:22px}@media(max-width:760px){.din-g{grid-template-columns:1fr}}
+.din-h{display:flex;justify-content:space-between;align-items:baseline;border-bottom:2px solid var(--line);padding-bottom:8px;margin-bottom:4px;font-weight:700}.din-h b{font-size:22px}
+.din-c summary{display:grid;grid-template-columns:minmax(0,1.3fr) 1fr 38px auto;gap:10px;align-items:center;padding:8px 0;cursor:pointer;list-style:none;border-bottom:1px solid var(--line)}.din-c summary::-webkit-details-marker{display:none}
+.din-n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}.din-b{height:8px;background:var(--line);border-radius:6px;overflow:hidden}.din-b i{display:block;height:100%;border-radius:6px}
+.din-p{font-size:12px;color:var(--ink2);text-align:right}.din-v{font-size:14px;text-align:right;min-width:96px}
+.din-l{padding:4px 0 8px 10px;font-size:13px}.din-l div{display:flex;justify-content:space-between;gap:10px;padding:3px 0;color:var(--ink2)}
+.din-sobra{text-align:right;display:flex;flex-direction:column}.din-sobra b{font-size:20px}.din-sobra.neg b{color:var(--wine)}
+.mchip{display:inline-block;background:var(--bg,#f4f4f2);border:1px solid var(--line);border-radius:8px;padding:2px 8px;margin:2px 2px 2px 0;font-size:12.5px;white-space:nowrap}
+.fech-l{cursor:pointer}.fech-l.on td{background:var(--bg,#f6f6f4)}.fech-d>td{padding:0 12px 12px!important;background:var(--bg,#f6f6f4)}.fech-d .holerite{margin:0}.fech-d .holerite .topo{display:none}.fech-d .holerite .corpo{display:block}
 .btn.btn-pag{background:#9b2c3a;border-color:#9b2c3a;color:#fff}.btn.btn-pag:hover{background:#82202d}
 .btn.btn-rec{background:#1f7a5c;border-color:#1f7a5c;color:#fff}.btn.btn-rec:hover{background:#17634a}
 textarea.inp{font-family:inherit;resize:vertical}
@@ -142,7 +151,10 @@ main{margin-left:var(--side);padding:32px 40px 80px;max-width:calc(1180px + var(
 .saldos2 .sd.fim{border-left-color:#2b5f8a}
 .saldos2 .sd.neg{border-left-color:var(--wine)}
 .saldos2 .l{font-size:13px;color:var(--ink2);font-weight:700}
-.saldos2 .v{font-size:32px;margin-top:2px}
+.saldos2 .v{font-size:40px;margin-top:4px;line-height:1.1}
+.saldos2 .sd{padding:20px 24px!important}
+.cx-mini{display:flex;flex-wrap:wrap;gap:6px 22px;margin:0 0 16px;padding:4px 2px;font-size:13px;color:var(--ink3)}
+.cx-mini>div{display:flex;gap:6px;align-items:baseline}.cx-mini .l{font-weight:600}.cx-mini .v{font-size:13px;font-weight:600;color:var(--ink2)}.cx-mini .v.pos,.cx-mini .v.neg{color:var(--ink2)}.cx-mini .s{font-size:12px}.cx-mini svg{width:12px;height:12px}
 .saldos2 .sd.neg .v{color:var(--wine)}
 .saldos2 .s{font-size:12px;color:var(--ink3)}
 .faixa>div+div{border-left:1px solid var(--line)}
@@ -732,6 +744,21 @@ const optsPlaca = (sel, todos) => (todos?`<option value="">${todos}</option>`:''
 function seletorMes(){ return `<div class="mesnav"><button class="icon-btn" onclick="V.mes=somaMes(V.mes,-1);render()" aria-label="Mês anterior">${I.esq}</button><span class="lbl">${mesNomeCap(V.mes)}</span><button class="icon-btn" onclick="V.mes=somaMes(V.mes,1);render()" aria-label="Próximo mês">${I.dir}</button></div>`; }
 
 /* ============================ INÍCIO ============================ */
+/* Para onde foi o dinheiro: o que entrou e saiu da conta no mês (pela data), por categoria */
+function painelDinheiro(ym){
+  const ls=caixaMes(ym).linhas, ents=ls.filter(l=>l.tipo==='entrada'&&l.pago), sais=ls.filter(l=>l.tipo!=='entrada'&&l.pago);
+  const fEnt=ls.filter(l=>l.tipo==='entrada'&&!l.pago), fSai=ls.filter(l=>l.tipo!=='entrada'&&!l.pago);
+  const te=r2(soma(ents,l=>num(l.valor))), ts=r2(soma(sais,l=>num(l.valor))), sobra=r2(te-ts);
+  const grupos=(a,catF)=>{ const g={}; a.forEach(l=>{ const c=catF(l)||'Sem categoria'; (g[c]=g[c]||[]).push(l); });
+    return Object.entries(g).map(([c,x])=>({c, ls:x.sort((p,q)=>num(q.valor)-num(p.valor)), v:r2(soma(x,l=>num(l.valor)))})).sort((a,b)=>b.v-a.v); };
+  const lado=(tit,tot,gs,cls,cor,falta,faltaTxt)=>`<div class="din-col"><div class="din-h"><span>${tit}</span><b class="money ${cls}">${brl(tot)}</b></div>
+    ${gs.length?gs.map(x=>{ const pc=tot?x.v/tot*100:0; return `<details class="din-c"><summary><span class="din-n">${esc(x.c)} <span class="muted">${x.ls.length}</span></span><span class="din-b"><i style="width:${Math.max(pc,1).toFixed(1)}%;background:${cor}"></i></span><span class="din-p">${Math.round(pc)}%</span><span class="money din-v">${brl(x.v)}</span></summary>
+      <div class="din-l">${x.ls.map(l=>`<div><span>${brCurto(l.data)} · ${esc(l.desc)}</span><span class="money">${brl(l.valor)}</span></div>`).join('')}</div></details>`; }).join(''):`<div class="muted" style="padding:8px 0">Nada ${tit.toLowerCase()} ainda.</div>`}
+    ${falta?`<div class="muted" style="font-size:13px;margin-top:8px">Ainda falta ${faltaTxt} ${brl(falta)}</div>`:''}</div>`;
+  return `<div class="panel"><div class="panel-h"><div><h2>Para onde foi o dinheiro</h2><p class="sub">${mesNomeCap(ym)} · só o que já foi recebido e pago. Toque numa categoria para ver os lançamentos.</p></div>
+    <div class="din-sobra ${sobra<0?'neg':''}"><span class="muted">Entrou − saiu</span><b class="money">${brl(sobra)}</b></div></div>
+    <div class="din-g">${lado('Entrou',te,grupos(ents,l=>l.cat),'pos','#1f7a5c',r2(soma(fEnt,l=>num(l.valor))),'receber')}${lado('Saiu',ts,grupos(sais,catDe),'neg','#9b2c3a',r2(soma(fSai,l=>num(l.valor))),'pagar')}</div></div>`;
+}
 R.inicio = () => {
   const ym=V.mes, vs=viagens.filter(v=>noMes(v.data,ym)), gs=gastos.filter(g=>noMes(g.data,ym));
   const ext=vs.filter(v=>v.extra);
@@ -739,7 +766,8 @@ R.inicio = () => {
   const porMot=ativosNoMes(ym).map(m=>{ const a=vs.filter(v=>v.motoristaId===m.id); return {m, n:a.length, km:soma(a,v=>v.km), ext:a.filter(v=>v.extra).length}; });
   const porCam=cad.caminhoes.map(c=>{ const a=vs.filter(v=>normPlaca(v.placa)===normPlaca(c.placa)), g=gs.filter(x=>normPlaca(x.placa)===normPlaca(c.placa)); return {c, n:a.length, km:soma(a,v=>v.km), carga:soma(a,v=>v.carga), gasto:soma(g,x=>x.valor)}; }).filter(x=>x.c.ativo!==false||x.n||x.gasto);
   return `
-  <div class="head"><div><h1>Início</h1><p>Resumo do mês: viagens, quilômetros e gastos de manutenção.</p></div><div class="tools">${botaoOlho()}${seletorMes()}</div></div>
+  <div class="head"><div><h1>Início</h1><p>Resumo do mês: o que entrou e saiu da conta, viagens e gastos.</p></div><div class="tools">${botaoOlho()}${seletorMes()}</div></div>
+  ${painelDinheiro(ym)}
   ${painelVencimentos()}
   ${semFixo.length?`<div class="aviso"><div><b>Salário fixo ainda não cadastrado</b>${semFixo.map(m=>esc(m.nome)).join(', ')}. O fechamento só fica completo depois de preencher em <button class="link" onclick="ir('cadastros')">Motoristas e caminhões</button>.</div></div>`:''}
   <div class="faixa">
@@ -897,6 +925,7 @@ R.viagens = () => {
     <div><div class="l">Silos / bocas</div><div class="v money">${inteiro(soma(vs,v=>num(v.bocas)))}</div>${ext.length?`<div class="s">${ext.length} extra(s) · ${brl(soma(ext,v=>v.valorExtra))}</div>`:''}</div>
   </div>
   ${(()=>{ const os=viagensOrfas(); return os.length?`<div class="aviso" style="background:#fdecef;border:1px solid #f3c2cb;border-radius:12px;padding:14px 16px;margin-bottom:14px"><b>${soma(os,o=>o.n)} viagens estão sem motorista no cadastro.</b> <button class="btn sm" style="margin-left:8px" onclick="formOrfas()">Ligar aos motoristas</button></div>`:''; })()}
+  ${painelPorMotorista(vs)}
   ${painelPorCaminhao(vs)}
   ${painelComparativo(vs)}
   <div class="panel">${mesesCal.length>3?`<div class="vazio" style="padding:18px">O período tem ${mesesCal.length} meses: o calendário fica escondido. As viagens estão na lista abaixo.</div>`:mesesCal.map(m=>(mesesCal.length>1?`<h2 style="margin:${m===mesesCal[0]?'0':'22px'} 0 10px">${mesNomeCap(m)}</h2>`:'')+calMes(m,vs)).join('')}
@@ -1099,6 +1128,17 @@ async function pdfDesempenho(){
   const n=doc.getNumberOfPages?doc.getNumberOfPages():1;
   for(let i=1;i<=n;i++){ if(doc.setPage) doc.setPage(i); doc.setFont('helvetica','normal'); doc.setFontSize(7.5); doc.setTextColor(130,140,150); doc.text(`Emitido em ${br(hoje())} · página ${i} de ${n}`,PW/2,PH-6,{align:'center'}); }
   doc.save(('desempenho_'+d.grupo+'_'+d.meses[0]+'_a_'+d.meses[d.meses.length-1]+'.pdf')); toast('PDF baixado');
+}
+function painelPorMotorista(vs){
+  if(!vs.length) return '';
+  const g={}; vs.forEach(v=>{ (g[v.motoristaId]=g[v.motoristaId]||[]).push(v); });
+  const ds=Object.entries(g).map(([id,a])=>{ const pc={}; a.forEach(v=>{ const k=fmtPlaca(v.placa)||'Sem placa'; pc[k]=pc[k]||{n:0,km:0}; pc[k].n++; pc[k].km+=num(v.km); });
+    return {id, m:mot(id), n:a.length, km:soma(a,v=>num(v.km)), pc:Object.entries(pc).sort((x,y)=>y[1].km-x[1].km)}; }).sort((a,b)=>b.km-a.km);
+  return `<div class="panel"><div class="panel-h"><div><h2>Por motorista</h2><p class="sub">Quanto cada motorista rodou ${periodoAtivo()?'em '+periodoTxt():'em '+mesNome(V.mes)} e em quais caminhões. Toque para filtrar.</p></div></div>
+    <div class="tw"><table><thead><tr><th>Motorista</th><th class="n">Viagens</th><th class="n">Km</th><th class="hide-m">Em cada caminhão</th></tr></thead><tbody>
+    ${ds.map(d=>`<tr style="cursor:pointer" onclick="V.fMot='${esc(d.id)}';render()"><td><span class="pessoa">${av(d.m)}${esc(d.m.nome)}</span><div class="mob muted" style="font-size:12px">${d.pc.map(([p,x])=>`${esc(p)}: ${inteiro(x.km)} km`).join(' · ')}</div></td><td class="n">${d.n}</td><td class="n"><b>${inteiro(d.km)}</b></td>
+      <td class="hide-m">${d.pc.map(([p,x])=>`<span class="mchip">${esc(p)} <b>${inteiro(x.km)} km</b> <span class="muted">${x.n} v.</span></span>`).join(' ')}</td></tr>`).join('')}
+    </tbody><tfoot><tr><td>Total</td><td class="n">${vs.length}</td><td class="n">${inteiro(soma(vs,v=>num(v.km)))}</td><td class="hide-m"></td></tr></tfoot></table></div></div>`;
 }
 function painelPorCaminhao(vs){
   if(!vs.length) return '';
@@ -1395,7 +1435,13 @@ R.fechamento = () => {
     <div><div class="l">Viagens extras</div><div class="v money">${brl(soma(rs,r=>r.valorExtras))}</div><div class="s">${soma(rs,r=>r.extras.length)} viagem(ns)</div></div>
     <div><div class="l">Vales e descontos</div><div class="v money">${brl(soma(rs,r=>r.totDesc))}</div></div>
   </div>
-  ${rs.length?rs.map(r=>cartaoHolerite(r)).join(''):`<div class="panel"><div class="vazio">Nenhum motorista ativo.</div></div>`}`;
+  ${rs.length?`<div class="panel" style="padding:0;overflow:hidden"><div class="tw"><table class="fech-t"><thead><tr><th>Motorista</th><th class="n hide-m">Viagens / km</th><th class="n hide-m">Fixo</th><th class="n hide-m">Comissão e extras</th><th class="n hide-m">Descontos</th><th class="n">A pagar</th><th></th></tr></thead><tbody>
+    ${rs.map(r=>{ const ab=V.abertos[r.m.id], extra=r2(r.bruto-r.fixo), cf=(cad.conferidos||{})[r.m.id+'|'+ym], ck=comissaoKm(r.m,ym,r);
+      return `<tr class="fech-l ${ab?'on':''}" onclick="V.abertos['${r.m.id}']=!V.abertos['${r.m.id}'];render()"><td><span class="pessoa">${av(r.m)}<span><b>${esc(r.m.nome)}</b>${ck&&ck.com>0&&!cf?' <span class="tag t-warn">conferir comissão</span>':cf?' <span class="tag t-ok">✓</span>':''}<div class="mob muted" style="font-size:12px">fixo ${brl(r.fixo)}${extra?' + '+brl(extra):''}${r.totDesc?' − '+brl(r.totDesc):''}</div></span></span></td>
+        <td class="n hide-m">${r.viagens} · ${inteiro(r.km)} km</td><td class="n hide-m money">${brl(r.fixo)}</td><td class="n hide-m money ${extra?'pos':''}">${extra?'+'+brl(extra):'—'}</td><td class="n hide-m money ${r.totDesc?'neg':''}">${r.totDesc?'−'+brl(r.totDesc):'—'}</td>
+        <td class="n money"><b>${brl(r.liquido)}</b></td><td class="n" style="width:28px">${ab?'▴':'▾'}</td></tr>
+        ${ab?`<tr class="fech-d"><td colspan="7">${cartaoHolerite(r)}</td></tr>`:''}`; }).join('')}
+    </tbody><tfoot><tr><td>Total</td><td class="hide-m"></td><td class="n hide-m money">${brl(soma(rs,r=>r.fixo))}</td><td class="n hide-m money">${brl(r2(soma(rs,r=>r.bruto-r.fixo)))}</td><td class="n hide-m money">${brl(soma(rs,r=>r.totDesc))}</td><td class="n money">${brl(tot)}</td><td></td></tr></tfoot></table></div></div>`:`<div class="panel"><div class="vazio">Nenhum motorista ativo.</div></div>`}`;
 };
 /* Comissão pelo km (calculada para conferir): cada motorista pode ter uma regra de R$/km no toco e no truck,
    valendo a partir de um mês. O fixo é o mínimo: recebe o maior entre o fixo e km × valor; a comissão é o que passa do fixo.
@@ -1690,7 +1736,6 @@ R.caixa = () => {
   <div class="head"><div><h1>Fluxo de caixa</h1><p>Quanto tinha no começo do mês, o que vai entrar e o que vai sair em cada dia. O saldo mostra quanto sobra depois de cada lançamento.</p></div>
     <div class="tools">${botaoOlho()}${seletorMes()}<button class="btn btn-pag" onclick="formCaixa('','saida')">${I.lancar}Conta a pagar</button><button class="btn btn-rec" onclick="formCaixa('','entrada')">${I.lancar}Conta a receber</button></div></div>
   ${!c.temInicio?`<div class="aviso info"><div><b>Informe o saldo do começo do mês</b>Quanto tinha na conta no dia 1º de ${mesNome(ym)}. <button class="link" onclick="formSaldo()">Informar saldo inicial</button>${podePuxar?` · <button class="link" onclick="usarSaldoAnterior()">Usar o saldo final de ${MESES[+ant.slice(5)-1]} (${brl(cAnt.fim)})</button>`:''}</div></div>`:''}
-  ${painelVencimentos()}
   ${(()=>{ const n=cad.caixa.lancs.filter(l=>l.tipo!=='entrada'&&!catDe(l)).length; return n?`<div class="aviso info"><div><b>${n} despesa(s) sem categoria</b>Com a categoria dá para ver quanto vai em combustível, manutenção, impostos… e a manutenção cai sozinha na tela Manutenção. <button class="link" onclick="formCatsCaixa()">Escolher agora</button></div></div>`:''; })()}
   ${falta?`<div class="aviso" style="background:var(--winebg);color:#6d1d27"><div><b>Vai faltar dinheiro em ${br(c.menor.data)}</b>O saldo chega a ${brl(c.menor.saldo)}. É preciso ter mais ${brl(-c.menor.saldo)} na conta até esse dia.</div></div>`:''}
   <div class="saldos2">
@@ -1701,11 +1746,12 @@ R.caixa = () => {
     :`<div class="sd fim ${c.prev.saldo<0?'neg':''}"><div class="l">Vou ter até dia ${c.prev.dia} <button class="link" style="font-size:12px" onclick="formConfigCaixa()">mudar</button></div><div class="v money">${brl(c.prev.saldo)}</div>
       <div class="s">${c.prev.aPagar?`falta pagar ${brl(c.prev.aPagar)} até ${brCurto(c.prev.data)}`:`nada a pagar até ${brCurto(c.prev.data)}`}${c.prev.aReceber?` · falta receber ${brl(c.prev.aReceber)}`:''}${(()=>{ const pv=r2(soma(c.linhas.filter(l=>l.previsto&&!l.pago&&l.data<=c.prev.data),l=>(l.tipo==='entrada'?1:-1)*num(l.valor))); return pv?` · ${brl(Math.abs(pv))} ${pv>0?'a receber':'a pagar'} é previsto`:''; })()} · no fim do mês: <b class="${c.fim<0?'neg':''}">${brl(c.fim)}</b></div></div>`}
   </div>
-  <div class="faixa f3">
-    <div style="cursor:pointer" onclick="formSaldo()"><div class="l">Começou o mês com ${I.editar}</div><div class="v money">${c.temInicio?brl(c.inicio):'<span class="muted">—</span>'}</div><div class="s">toque para mudar</div></div>
+  <div class="cx-mini">
+    <div style="cursor:pointer" onclick="formSaldo()" title="Toque para mudar"><div class="l">Começou o mês com ${I.editar}</div><div class="v money">${c.temInicio?brl(c.inicio):'<span class="muted">—</span>'}</div><div class="s">toque para mudar</div></div>
     <div><div class="l">Entradas</div><div class="v money pos">${brl(c.ent)}</div><div class="s">${brl(r2(c.ent-c.aReceber))} recebido · ${brl(c.aReceber)} a receber</div></div>
     <div><div class="l">Saídas</div><div class="v money neg">${brl(c.sai)}</div><div class="s">${brl(r2(c.sai-c.aPagar))} pago · ${brl(c.aPagar)} a pagar</div></div>
   </div>
+  ${painelVencimentos()}
   <div class="panel">${c.linhas.length?`<div class="cx-barra"><input class="inp" id="cxBusca" type="search" placeholder="Pesquisar por nome ou valor…" value="${esc(V.cxBusca||'')}" oninput="V.cxBusca=this.value;filtrarCaixa()" aria-label="Pesquisar no fluxo de caixa">
       <div class="seg" role="group" aria-label="Ordem"><button class="${cxDesc()?'':'on'}" onclick="ordemCaixa(false)" title="Do dia 1 para o fim do mês">Dia 1 → 31 ↓</button><button class="${cxDesc()?'on':''}" onclick="ordemCaixa(true)" title="Do fim do mês para o dia 1">Dia 31 → 1 ↑</button></div></div>
     <div class="vazio" id="cxNada" style="display:none">Nada encontrado com essa pesquisa.</div>
