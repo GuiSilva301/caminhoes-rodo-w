@@ -1879,7 +1879,11 @@ const CATS_DESP=['Combustível','Manutenção','Motoristas','Impostos e taxas','
 const catDe=l=>l.tipo==='entrada'?'':(l.cat||((l.manutIds||[]).length?'Manutenção':'')||(l.auto?'Motoristas':''));
 function sugerirCat(desc){
   const d=tiraAc(String(desc||'')).toLowerCase();
-  const R_=[[/diesel|combust|posto|abastec|arla|gasolin|etanol/,'Combustível'],[/pneu|oficina|peca|mecan|manut|retifica|motor|freio|lavaj|lava jato|borrach|eletric|funilar|oleo|filtro/,'Manutenção'],
+  if(/molas|alinhament|bombas? (de )?diesel|bico injetor|guincho|radiador|painel do caminh/.test(d)) return 'Manutenção';
+  if(/pro-labore|pro labore/.test(d)) return 'Retiradas dos sócios';
+  if(/imposto/.test(d)) return 'Impostos e taxas';
+  if(/bonifica/.test(d)) return 'Motoristas';
+  const R_=[[/diesel|combust|\bposto\b|abastec|arla|gasolin|etanol/,'Combustível'],[/pneu|oficina|peca|mecan|manut|retifica|motor|freio|lavaj|lava jato|borrach|eletric|funilar|oleo|filtro/,'Manutenção'],
     [/salari|13o|13º|ferias|comiss|vale|acerto|rescis|inss|fgts|motorista/,'Motoristas'],[/imposto|ipva|darf|das\b|licenc|taxa|multa|antt|detran|iss|icms/,'Impostos e taxas'],
     [/seguro/,'Seguro'],[/parcela|financ|consorcio|emprestim|leasing|boleto (do )?caminh/,'Financiamento e parcelas'],[/pedagio|sem parar|diaria|hotel|refeic|alimenta/,'Pedágio e viagem'],
     [/contador|contabil|escritor|internet|telefone|aluguel|energia|agua\b|sistema/,'Escritório e administração'],[/pro-labore|pro labore|retirada|socio/,'Retiradas dos sócios']];
