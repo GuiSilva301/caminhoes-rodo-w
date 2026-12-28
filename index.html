@@ -79,6 +79,10 @@ textarea.inp{min-height:110px;resize:vertical;font-family:ui-monospace,Menlo,Con
 .btn.ghost:hover{background:var(--accbg)}
 .btn.danger{background:var(--surface);color:var(--wine);border-color:var(--line2)}
 .btn.danger:hover{background:var(--winebg)}
+.btn.btn-pag{background:#9b2c3a;border-color:#9b2c3a;color:#fff}.btn.btn-pag:hover{background:#82202d}
+.btn.btn-rec{background:#1f7a5c;border-color:#1f7a5c;color:#fff}.btn.btn-rec:hover{background:#17634a}
+textarea.inp{font-family:inherit;resize:vertical}
+.cx-mais{margin:12px 0 4px;border:1px solid var(--line);border-radius:10px;padding:8px 12px}.cx-mais summary{cursor:pointer;font-weight:600;font-size:14px;color:var(--ink2)}.cx-mais[open] summary{margin-bottom:8px}
 .btn.sm{padding:6px 10px;font-size:13px;border-radius:var(--r-s)}
 .btn.block{width:100%}
 .btn:disabled{opacity:.5;cursor:not-allowed}
@@ -701,7 +705,7 @@ function render(){
 }
 function sheet(itens){ $('maisSheet').innerHTML=itens.map(([fn,ic,n])=>`<button onclick="fecharMais();${fn}">${I[ic]}${n}</button>`).join(''); $('mais').classList.add('on'); }
 function abrirMais(){ sheet([...MAIS_IDS.map(id=>{const p=PAGS.find(x=>x.id===id);return [`ir('${id}')`,p.i,p.nome];}),['sair()','x','Sair']]); }
-function abrirLancar(){ sheet([["formViagem()",'viagens','Nova viagem'],["formImportar()",'importar','Importar viagens da folha'],["formLanc()",'motoristas','Vale, falta, folga ou avulso'],["formGasto()",'manutencao','Gasto de manutenção']]); }
+function abrirLancar(){ sheet([["formCaixa('','saida')",'caixa','Conta a pagar'],["formCaixa('','entrada')",'caixa','Conta a receber'],["formViagem()",'viagens','Nova viagem'],["formImportar()",'importar','Importar viagens da folha'],["formLanc()",'motoristas','Vale, falta, folga ou avulso'],["formGasto()",'manutencao','Gasto de manutenção']]); }
 function fecharMais(){ $('mais').classList.remove('on'); }
 
 /* ============================ MODAL ============================ */
@@ -1673,7 +1677,7 @@ function somaSelCx(){
   marcarValores();
 }
 function linhaCx(l,sd,hj){ const hojeP=!l.pago&&l.tipo!=='entrada'&&l.data===hj, venc=!l.pago&&l.tipo!=='entrada'&&l.data<hj;
-  return `<tr data-id="${esc(l.id)}" data-dia="${l.data}" data-busca="${esc(tiraAc(l.desc+' '+catDe(l)+' '+(vincDe(l).motoristaId?mot(vincDe(l).motoristaId).nome:'')+' '+(vincDe(l).placa||'')).toLowerCase())}" data-valor="${Math.round(num(l.valor)*100)}" class="${hojeP?'cx-hoje':venc?'cx-venc':''}"><td class="dh"><span class="alca" title="Arraste para mudar a ordem" onpointerdown="arrastarCaixa(event)">${I.alca}</span><input type="checkbox" class="cx-sel" title="Selecionar para somar" ${CXSEL.has(l.id)?'checked':''} onchange="selCx('${esc(l.id)}',this.checked)" aria-label="Selecionar para somar"></td><td>${brCurto(l.data)}${hojeP?'<div class="hide-m"><span class="tag t-warn">pagar hoje</span></div>':venc?'<div class="hide-m"><span class="tag t-bad">vencido</span></div>':''}</td><td style="cursor:pointer" onclick="${l.auto?`abrirAuto('${l.id}')`:`formCaixa('${l.id}')`}">${esc(l.desc)}${vincTags(l)}${catDe(l)&&!l.auto?` <span class="tag t-mut">${esc(catDe(l))}</span>`:''}${l.previsto&&!l.pago?' <span class="tag t-warn">previsto</span>':''}${l.ref&&!l.auto?` <span class="tag t-mut">ref. ${refTxt(l.ref)}</span>`:''}${clipBtn(l.anexos)}${l.auto?` <span class="tag t-acc">${l.auto==='vale'?'dos vales':l.auto==='comissao'?'comissão':'do fechamento'}</span>`:''}${l.ajustado?` <span class="tag t-warn" title="Holerite: ${brl(l.valorHolerite)}">ajustado no caixa</span>`:''}${l.pago?` <span class="tag t-ok nc">${l.tipo==='entrada'?'recebido':'pago'}</span>`:''}${l.obsAjuste?`<div class="muted" style="font-size:12px">${esc(l.obsAjuste)}</div>`:''}<div class="mob money ${l.tipo==='entrada'?'pos':'neg'}" style="font-size:13px">${l.tipo==='entrada'?'+':'−'}${brl(l.valor)}</div></td>
+  return `<tr data-id="${esc(l.id)}" data-dia="${l.data}" data-busca="${esc(tiraAc(l.desc+' '+(l.obs||'')+' '+(l.cat||catDe(l))+' '+(vincDe(l).motoristaId?mot(vincDe(l).motoristaId).nome:'')+' '+(vincDe(l).placa||'')).toLowerCase())}" data-valor="${Math.round(num(l.valor)*100)}" class="${hojeP?'cx-hoje':venc?'cx-venc':''}"><td class="dh"><span class="alca" title="Arraste para mudar a ordem" onpointerdown="arrastarCaixa(event)">${I.alca}</span><input type="checkbox" class="cx-sel" title="Selecionar para somar" ${CXSEL.has(l.id)?'checked':''} onchange="selCx('${esc(l.id)}',this.checked)" aria-label="Selecionar para somar"></td><td>${brCurto(l.data)}${hojeP?'<div class="hide-m"><span class="tag t-warn">pagar hoje</span></div>':venc?'<div class="hide-m"><span class="tag t-bad">vencido</span></div>':''}</td><td style="cursor:pointer" onclick="${l.auto?`abrirAuto('${l.id}')`:`formCaixa('${l.id}')`}">${esc(l.desc)}${vincTags(l)}${catDe(l)&&!l.auto?` <span class="tag t-mut">${esc(catDe(l))}</span>`:''}${l.tipo==='entrada'&&l.cat?` <span class="tag t-mut">${esc(l.cat)}</span>`:''}${l.previsto&&!l.pago?' <span class="tag t-warn">previsto</span>':''}${clipBtn(l.anexos)}${l.auto?` <span class="tag t-acc">${l.auto==='vale'?'dos vales':l.auto==='comissao'?'comissão':'do fechamento'}</span>`:''}${l.ajustado?` <span class="tag t-warn" title="Holerite: ${brl(l.valorHolerite)}">ajustado no caixa</span>`:''}${l.pago?` <span class="tag t-ok nc">${l.tipo==='entrada'?'recebido':'pago'}</span>`:''}${l.obs?`<div class="muted" style="font-size:12.5px;white-space:pre-line">${esc(l.obs)}</div>`:''}${l.obsAjuste?`<div class="muted" style="font-size:12px">${esc(l.obsAjuste)}</div>`:''}<div class="mob money ${l.tipo==='entrada'?'pos':'neg'}" style="font-size:13px">${l.tipo==='entrada'?'+':'−'}${brl(l.valor)}</div></td>
       <td class="n money hide-m ${l.tipo==='entrada'?'pos':'neg'}">${l.tipo==='entrada'?'+':'−'}${brl(l.valor)}</td>
       <td class="n money ${sd<0?'neg':''}"><b>${brl(sd)}</b></td>
       <td class="hide-m"><label style="display:inline-flex;gap:6px;align-items:center;cursor:pointer;font-size:13px"><input type="checkbox" class="chk" ${l.pago?'checked':''} onchange="marcarPago('${l.id}',this.checked)">${l.tipo==='entrada'?'recebido':'pago'}</label></td>
@@ -1684,11 +1688,10 @@ R.caixa = () => {
   const falta=c.menor && c.menor.saldo<0;
   return `
   <div class="head"><div><h1>Fluxo de caixa</h1><p>Quanto tinha no começo do mês, o que vai entrar e o que vai sair em cada dia. O saldo mostra quanto sobra depois de cada lançamento.</p></div>
-    <div class="tools">${botaoOlho()}${seletorMes()}<button class="btn" onclick="formCaixa()">${I.lancar}Novo lançamento</button></div></div>
+    <div class="tools">${botaoOlho()}${seletorMes()}<button class="btn btn-pag" onclick="formCaixa('','saida')">${I.lancar}Conta a pagar</button><button class="btn btn-rec" onclick="formCaixa('','entrada')">${I.lancar}Conta a receber</button></div></div>
   ${!c.temInicio?`<div class="aviso info"><div><b>Informe o saldo do começo do mês</b>Quanto tinha na conta no dia 1º de ${mesNome(ym)}. <button class="link" onclick="formSaldo()">Informar saldo inicial</button>${podePuxar?` · <button class="link" onclick="usarSaldoAnterior()">Usar o saldo final de ${MESES[+ant.slice(5)-1]} (${brl(cAnt.fim)})</button>`:''}</div></div>`:''}
   ${painelVencimentos()}
   ${(()=>{ const n=cad.caixa.lancs.filter(l=>l.tipo!=='entrada'&&!catDe(l)).length; return n?`<div class="aviso info"><div><b>${n} despesa(s) sem categoria</b>Com a categoria dá para ver quanto vai em combustível, manutenção, impostos… e a manutenção cai sozinha na tela Manutenção. <button class="link" onclick="formCatsCaixa()">Escolher agora</button></div></div>`:''; })()}
-  ${(()=>{ const n=cad.caixa.lancs.filter(l=>l.tipo==='entrada'&&!l.ref).length; return n?`<div class="aviso info"><div><b>${n} recebimento(s) sem o mês trabalhado</b>Para o faturamento de cada caminhão contar no mês em que ele trabalhou. <button class="link" onclick="formRefsCaixa()">Escolher agora</button></div></div>`:''; })()}
   ${falta?`<div class="aviso" style="background:var(--winebg);color:#6d1d27"><div><b>Vai faltar dinheiro em ${br(c.menor.data)}</b>O saldo chega a ${brl(c.menor.saldo)}. É preciso ter mais ${brl(-c.menor.saldo)} na conta até esse dia.</div></div>`:''}
   <div class="saldos2">
     <div class="sd ${c.atual<0?'neg':''}"><div class="l">${ym===mesAtual()?'Tenho agora':ym<mesAtual()?'Fiquei com (pelo que foi pago)':'Com o que já está pago'}</div><div class="v money">${brl(c.atual)}</div>
@@ -1721,7 +1724,7 @@ R.caixa = () => {
         ${pagos.length?`<div class="tw"><table class="cxtab">${cab('Saldo')}<tbody id="cxBodyPg">${corpo(iniR,rr)}</tbody></table></div>`:'<div class="muted" style="padding:8px 0">Nada pago ainda neste mês.</div>'}</div>
       <div class="cx-soma" id="cxSoma" style="display:none"></div>`; })()}
     <div class="ajuda mob">Toque na descrição para editar, marcar como pago ou apagar (inclusive os automáticos).</div>`
-    :`<div class="vazio">Nenhum lançamento em ${mesNome(ym)}.<br><button class="btn" onclick="formCaixa()">Lançar uma conta a pagar ou a receber</button></div>`}
+    :`<div class="vazio">Nenhum lançamento em ${mesNome(ym)}.<br><button class="btn btn-pag" onclick="formCaixa('','saida')">Conta a pagar</button> <button class="btn btn-rec" onclick="formCaixa('','entrada')">Conta a receber</button></div>`}
   </div>
   ${(()=>{ const sai=c.linhas.filter(l=>l.tipo!=='entrada'), g={}; sai.forEach(l=>{ const k=catDe(l)||'Sem categoria'; g[k]=r2((g[k]||0)+num(l.valor)); });
     const ks=Object.keys(g).sort((a,b)=>g[b]-g[a]); if(!ks.length) return ''; const tot=soma(ks,k=>g[k]);
@@ -1825,6 +1828,7 @@ function formRefsCaixa(){
     aoConfirmar:f=>{ ls.forEach(l=>{ const x=f.elements['r_'+l.id]; if(x&&x.value) l.ref=x.value; }); salvar(); toast(ls.length+' recebimento(s) com o mês trabalhado'); }});
 }
 /* Categorias das despesas do caixa */
+const CATS_REC=['Frete ração','Frete leite','Frete carreta','Adiantamento','Outros'];
 const CATS_DESP=['Combustível','Manutenção','Motoristas','Impostos e taxas','Seguro','Financiamento e parcelas','Pedágio e viagem','Escritório e administração','Retiradas dos sócios','Outros'];
 const catDe=l=>l.tipo==='entrada'?'':(l.cat||((l.manutIds||[]).length?'Manutenção':'')||(l.auto?'Motoristas':''));
 function sugerirCat(desc){
@@ -1860,44 +1864,41 @@ async function criarManutDoCaixa(l){
   l.manutIds=ids;
 }
 function sugerirTipoGasto(desc){ const d=tiraAc(String(desc||'')).toLowerCase(); return /pneu|borrach/.test(d)?'Pneu':/oleo|filtro|lubri/.test(d)&&TIPOS_GASTO.includes('Óleo')?'Óleo':TIPOS_GASTO.includes('Mecânica')?'Mecânica':TIPOS_GASTO[0]; }
-function formCaixa(id){
-  const l=id?cad.caixa.lancs.find(x=>x.id===id):{tipo:'saida', data:noMes(hoje(),V.mes)?hoje():V.mes+'-01', desc:'', valor:0, pago:V.mes<mesAtual()};
+function formCaixa(id,tipoNovo){
+  const l=id?cad.caixa.lancs.find(x=>x.id===id):{tipo:tipoNovo==='entrada'?'entrada':'saida', data:noMes(hoje(),V.mes)?hoje():V.mes+'-01', desc:'', obs:'', valor:0, pago:V.mes<mesAtual()};
   if(!l) return;
-  abrirModal({titulo:id?'Editar lançamento':'Novo lançamento no caixa',
-    corpo:`<input type="hidden" name="tipo" value="${l.tipo}">
-    <div class="seg" id="segCx" style="margin-top:8px"><button type="button" class="${l.tipo!=='entrada'?'on':''}" onclick="this.form.tipo.value='saida';$('cxManutBox').style.display='';sugerirRefCx(this.form);[...this.parentNode.children].forEach(b=>b.classList.toggle('on',b===this))">Vou pagar</button><button type="button" class="${l.tipo==='entrada'?'on':''}" onclick="this.form.tipo.value='entrada';$('cxManutBox').style.display='none';sugerirRefCx(this.form);[...this.parentNode.children].forEach(b=>b.classList.toggle('on',b===this))">Vou receber</button></div>
+  const ent=l.tipo==='entrada', v=vincDe(l), temMais=!!(v.placa||v.motoristaId||v.texto||(l.rateio||[]).length||(l.descontos||[]).length);
+  const gs=manutDoLanc(l), g0=gs[0]||{}, cats=ent?CATS_REC:CATS_DESP, catAt=ent?(l.cat||''):catDe(l);
+  abrirModal({titulo:(id?'Editar conta a ':'Nova conta a ')+(ent?'receber':'pagar'),
+    corpo:`<input type="hidden" name="tipo" value="${l.tipo}"><input type="hidden" name="ref" value="${esc(l.ref||'')}" ${l.ref?'data-mexeu="1"':''}>
     <div class="fg">
-      <label class="field full"><span>Descrição</span><input class="inp" name="desc" value="${esc(l.desc)}" placeholder="Ex.: parcela do caminhão, salários, frete da Calp" required oninput="if(this.form.cat&&!this.form.cat.dataset.mexeu&&this.form.tipo.value==='saida'){const c=sugerirCat(this.value);if(c){this.form.cat.value=c;this.form.cat.onchange();}}"></label>
-      <label class="field"><span>Dia</span><input class="inp" type="date" name="data" value="${esc(l.data)}" required onchange="${id?'':'this.form.pago.checked=this.value.slice(0,7)<mesAtual();'}sugerirRefCx(this.form)"></label>
+      <label class="field full"><span>Título</span><input class="inp" name="desc" value="${esc(l.desc)}" placeholder="${ent?'Ex.: Frete Calp, Viagens ITA':'Ex.: Parcela do caminhão, oficina'}" required oninput="if(!this.form.cat.dataset.mexeu&&this.form.tipo.value==='saida'){const c=sugerirCat(this.value);if(c){this.form.cat.value=c;this.form.cat.onchange();}}"></label>
+      <label class="field full"><span>Observação (opcional)</span><textarea class="inp" name="obs" rows="2" placeholder="Se quiser, escreva algum detalhe">${esc(l.obs||'')}</textarea></label>
+      <label class="field"><span>Data ${ent?'do recebimento':'do pagamento'}</span><input class="inp" type="date" name="data" value="${esc(l.data)}" required onchange="${id?'':'this.form.pago.checked=this.value.slice(0,7)<mesAtual();'}sugerirRefCx(this.form)"></label>
       <label class="field"><span id="cxValLbl">Valor (R$)</span><input class="inp num" name="valor" inputmode="decimal" value="${fmtInp(l.valor)}" required oninput="prevParc()"></label>
-      ${(()=>{ const v=vincDe(l); return `
+      <label class="field"><span>Categoria</span><select class="inp" name="cat" onchange="const b=$('cxManut');if(b)b.style.display=this.value==='Manutenção'?'':'none'" oninput="this.dataset.mexeu=1"><option value="">— escolha —</option>${cats.map(c=>`<option ${catAt===c?'selected':''}>${c}</option>`).join('')}</select></label>
+      ${l.parcela?`<div class="field ajuda" style="align-self:end">Parcela <b>${l.parcela.n} de ${l.parcela.de}</b>. Mudar aqui altera só esta parcela.</div>`:`
+      <label class="field"><span>Parcelas</span><input class="inp num" type="number" name="parcelas" min="1" max="120" value="1" inputmode="numeric" oninput="prevParc()"></label>
+      <label class="field" id="parcModoF" style="display:none"><span>O valor informado é</span><select class="inp" name="parcModo" onchange="prevParc()"><option value="parcela">De cada parcela</option><option value="total">O total (dividir nas parcelas)</option></select></label>
+      <div class="field full ajuda" id="parcPrev" style="margin-top:-4px"></div>`}
+    </div>
+    ${ent?'':`<div class="fg" id="cxManut" style="${catAt==='Manutenção'?'':'display:none'}">
+        <label class="field"><span>Tipo de manutenção</span><select class="inp" name="mTipo">${TIPOS_GASTO.map(t=>`<option ${(g0.tipo||'Mecânica')===t?'selected':''}>${t}</option>`).join('')}</select></label>
+        <label class="field"><span>Oficina / fornecedor</span><input class="inp" name="mOfic" value="${esc(g0.oficina||'')}"></label>
+        <label class="field"><span>Km do caminhão</span><input class="inp num" name="mKm" inputmode="numeric" value="${g0.km||''}"></label>
+        <div class="field full ajuda" style="margin-top:-4px">Escolha o caminhão em “Mais opções” para a manutenção cair na tela Manutenção.</div></div>`}
+    <label class="toggle"><input type="checkbox" name="pago" ${l.pago?'checked':''}> ${ent?'Já foi recebido':'Já foi pago'}</label>
+    ${ent?`<label class="toggle"><input type="checkbox" name="previsto" ${l.previsto?'checked':''}> Valor previsto <span class="muted" style="font-weight:400">(ainda não é o valor exato)</span></label>`:''}
+    ${campoAnexos(l.anexos)}
+    <details class="cx-mais" ${temMais?'open':''}><summary>Mais opções (caminhão, motorista${ent?', descontos':''})</summary>
+    <div class="fg">
       <div class="field" id="cxUmCam" style="${(l.rateio||[]).length?'display:none':''}"><span style="display:block;font-size:13px;font-weight:600;color:var(--ink2);margin-bottom:6px">Caminhão (opcional)</span><select class="inp" name="vPlaca" onchange="calcDesc()"><option value="">—</option>${optsPlaca(v.placa||'')}</select>
         <button type="button" class="link" style="margin-top:6px;font-size:13px" onclick="iniciarRateio()">Dividir entre vários caminhões</button></div>
       <label class="field"><span>Motorista (opcional)</span><select class="inp" name="vMot"><option value="">—</option>${optsMot(v.motoristaId||'')}</select></label>
       <div class="field full" id="cxRateio"></div>
-      <div class="field full" id="cxDesc"></div>
-      <label class="field full"><span>Outra referência (opcional)</span><input class="inp" name="vTxt" value="${esc(v.texto||'')}" placeholder="Ex.: fazenda, cooperativa, aluguel"></label>`; })()}
-      <label class="field full"><span>Referente ao mês (mês trabalhado)</span><input class="inp" type="month" name="ref" value="${esc(l.ref||'')}" ${l.ref?'data-mexeu="1"':''} onchange="this.dataset.mexeu=1"><span class="ajuda" style="display:block;font-weight:400" id="cxRefAj">${l.tipo==='entrada'?'O faturamento do caminhão conta neste mês. Já vem com o mês anterior ao recebimento; troque se for diferente.':'Opcional. Vazio = o mesmo mês do pagamento.'}</span></label>
-    </div>
-    ${l.parcela?`<div class="ajuda" style="margin:4px 0 10px">Parcela <b>${l.parcela.n} de ${l.parcela.de}</b>. Mudar aqui altera só esta parcela.</div>`:`
-    <div class="fg" style="margin-top:4px">
-      <label class="field"><span>Parcelas</span><input class="inp num" type="number" name="parcelas" min="1" max="120" value="1" inputmode="numeric" oninput="prevParc()"></label>
-      <label class="field" id="parcModoF" style="display:none"><span>O valor informado é</span><select class="inp" name="parcModo" onchange="prevParc()"><option value="parcela">De cada parcela</option><option value="total">O total (dividir nas parcelas)</option></select></label>
-      <div class="field full ajuda" id="parcPrev" style="margin-top:-4px"></div>
-    </div>${id?`<div class="ajuda" style="margin:-6px 0 10px">Para dividir este lançamento em parcelas, coloque o número de parcelas: ele vira a 1ª e as outras caem nos meses seguintes.</div>`:''}`}
-    <label class="toggle"><input type="checkbox" name="pago" ${l.pago?'checked':''}> Já foi pago / recebido</label>
-    <label class="toggle"><input type="checkbox" name="previsto" ${l.previsto?'checked':''}> Valor previsto <span class="muted" style="font-weight:400">(ainda não é o valor exato; marque quando for uma estimativa, como o recebimento dos caminhões)</span></label>
-    ${(()=>{ const gs=manutDoLanc(l), g0=gs[0]||{}; return `<div id="cxManutBox" style="${l.tipo==='entrada'?'display:none':''}">
-      <label class="field" style="max-width:340px"><span>Categoria</span><select class="inp" name="cat" onchange="$('cxManut').style.display=this.value==='Manutenção'?'':'none'" oninput="this.dataset.mexeu=1"><option value="">— escolha —</option>${CATS_DESP.map(c=>`<option ${catDe(l)===c||(!catDe(l)&&!id&&false)?'selected':''}>${c}</option>`).join('')}</select>
-        <span class="ajuda" style="display:block;font-weight:400">Manutenção com caminhão cai sozinha na tela Manutenção.</span></label>
-      <div class="fg" id="cxManut" style="${gs.length?'':'display:none'}">
-        <label class="field"><span>Tipo de manutenção</span><select class="inp" name="mTipo">${TIPOS_GASTO.map(t=>`<option ${(g0.tipo||'Mecânica')===t?'selected':''}>${t}</option>`).join('')}</select></label>
-        <label class="field"><span>Oficina / fornecedor</span><input class="inp" name="mOfic" value="${esc(g0.oficina||'')}"></label>
-        <label class="field"><span>Km do caminhão</span><input class="inp num" name="mKm" inputmode="numeric" value="${g0.km||''}"></label>
-        <div class="field full ajuda" style="margin-top:-4px">Use o campo Caminhão acima (ou divida entre vários). Em lançamento parcelado, a manutenção entra uma vez só, com o valor total, na data da 1ª parcela.</div>
-      </div></div>`; })()}
-    <div class="ajuda">Pode lançar contas de meses passados: o lançamento vai para o mês da data escolhida.${id?'':' Em lançamento parcelado, só as parcelas com data até hoje ficam marcadas como pagas.'}</div>
-    ${campoAnexos(l.anexos)}`,
+      <div class="field full" id="cxDesc" ${ent?'':'style="display:none"'}></div>
+      <label class="field full"><span>Outra referência (opcional)</span><input class="inp" name="vTxt" value="${esc(v.texto||'')}" placeholder="Ex.: fazenda, cooperativa, aluguel"></label>
+    </div></details>`,
     extra:id?`<button type="button" class="btn danger" style="margin-right:auto" onclick="apagarCaixa('${id}')">${I.lixo}Apagar</button>`:'',
     aoConfirmar:async f=>{
       const rat=RATEIO.filter(r=>r.placa||(r.outro&&String(r.nome||'').trim())||num(r.valor));
@@ -1914,9 +1915,9 @@ function formCaixa(id){
         f.vPlaca.value='';
       }
       const vinc={}; if(f.vPlaca.value) vinc.placa=fmtPlaca(f.vPlaca.value); if(f.vMot.value) vinc.motoristaId=f.vMot.value; if(f.vTxt.value.trim()) vinc.texto=f.vTxt.value.trim();
-      const o={tipo:f.tipo.value, cat:f.tipo.value==='saida'&&f.cat?f.cat.value:'', desc:f.desc.value.trim(), data:f.data.value, valor:num(f.valor.value), pago:f.pago.checked, previsto:!!(f.previsto&&f.previsto.checked&&!f.pago.checked), ref:f.ref.value||'', vinc:Object.keys(vinc).length?vinc:null, rateio:rat.map(r=>r.placa?{placa:fmtPlaca(r.placa), valor:r2(num(r.valor))}:{placa:'', nome:String(r.nome).trim(), valor:r2(num(r.valor))}),
+      const o={tipo:f.tipo.value, cat:f.cat?f.cat.value:'', desc:f.desc.value.trim(), obs:f.obs?f.obs.value.trim():'', data:f.data.value, valor:num(f.valor.value), pago:f.pago.checked, previsto:!!(f.previsto&&f.previsto.checked&&!f.pago.checked), ref:f.ref.value||'', vinc:Object.keys(vinc).length?vinc:null, rateio:rat.map(r=>r.placa?{placa:fmtPlaca(r.placa), valor:r2(num(r.valor))}:{placa:'', nome:String(r.nome).trim(), valor:r2(num(r.valor))}),
         descontos:ds.map(d=>({desc:String(d.desc).trim(), valor:r2(num(d.valor)), placa:d.placa?fmtPlaca(d.placa):''})), bruto};
-      if(!o.desc||!o.data){ toast('Preencha a descrição e o dia.',true); return false; }
+      if(!o.desc||!o.data){ toast('Preencha o título e a data.',true); return false; }
       if(o.valor<=0){ toast(ds.length?'Os descontos são maiores que o valor bruto.':'Informe o valor.',true); return false; }
       try{ o.anexos=await salvarAnexos('caixa'); }catch(e){ return false; }
       const nParc=(id&&l.parcela)||!f.parcelas?1:Math.max(1,Math.min(120,int(f.parcelas.value)||1));
