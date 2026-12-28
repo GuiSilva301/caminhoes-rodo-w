@@ -91,6 +91,7 @@ textarea.inp{min-height:110px;resize:vertical;font-family:ui-monospace,Menlo,Con
 .btn.btn-pag{background:#9b2c3a;border-color:#9b2c3a;color:#fff}.btn.btn-pag:hover{background:#82202d}
 .btn.btn-rec{background:#1f7a5c;border-color:#1f7a5c;color:#fff}.btn.btn-rec:hover{background:#17634a}
 textarea.inp{font-family:inherit;resize:vertical}
+.catl{display:grid;grid-template-columns:1fr auto 34px;gap:8px;align-items:center;margin-bottom:6px}
 .cx-mais{margin:12px 0 4px;border:1px solid var(--line);border-radius:10px;padding:8px 12px}.cx-mais summary{cursor:pointer;font-weight:600;font-size:14px;color:var(--ink2)}.cx-mais[open] summary{margin-bottom:8px}
 .btn.sm{padding:6px 10px;font-size:13px;border-radius:var(--r-s)}
 .btn.block{width:100%}
@@ -1876,6 +1877,39 @@ function formRefsCaixa(){
 }
 /* Categorias das despesas do caixa */
 const CATS_REC=['Frete ração','Frete leite','Frete carreta','Adiantamento','Outros'];
+/* Categorias editáveis (Cadastros e no próprio lançamento); sem cadastro, usa as padrão */
+const catsPagar=()=>(cad.categorias&&cad.categorias.pagar&&cad.categorias.pagar.length)?cad.categorias.pagar:CATS_DESP;
+const catsReceber=()=>(cad.categorias&&cad.categorias.receber&&cad.categorias.receber.length)?cad.categorias.receber:CATS_REC;
+function garantirCats(){ cad.categorias=cad.categorias||{}; if(!cad.categorias.pagar||!cad.categorias.pagar.length) cad.categorias.pagar=[...CATS_DESP]; if(!cad.categorias.receber||!cad.categorias.receber.length) cad.categorias.receber=[...CATS_REC]; }
+function novaCatForm(){
+  const f=$('mform'), ent=f.tipo.value==='entrada', inp=$('catNovaInp'), nome=String(inp.value||'').trim().replace(/\s+/g,' ');
+  if(!nome){ toast('Escreva o nome da categoria.',true); inp.focus(); return; }
+  garantirCats(); const lista=ent?cad.categorias.receber:cad.categorias.pagar;
+  const ja=lista.find(c=>tiraAc(c).toLowerCase()===tiraAc(nome).toLowerCase());
+  if(!ja){ const iO=lista.indexOf('Outros'); if(iO>=0) lista.splice(iO,0,nome); else lista.push(nome); salvar(); }
+  const val=ja||nome, sel=f.cat;
+  if(![...sel.options].some(o=>o.value===val)){ const o=document.createElement('option'); o.textContent=val; o.value=val; sel.insertBefore(o, sel.querySelector('option[value="__nova"]')); }
+  sel.value=val; sel.dataset.mexeu=1; sel.onchange&&sel.onchange(); $('catNova').style.display='none'; inp.value='';
+  toast(ja?'Essa categoria já existe; foi escolhida.':'Categoria criada: '+val);
+}
+function formCategorias(tipo){
+  const ent=tipo==='receber', lista=[...(ent?catsReceber():catsPagar())];
+  const fixa=c=>!ent&&c==='Manutenção';
+  const uso=c=>cad.caixa.lancs.filter(l=>(ent?l.tipo==='entrada':l.tipo!=='entrada')&&(ent?l.cat:catDe(l))===c).length;
+  abrirModal({titulo:'Categorias '+(ent?'de contas a receber':'de contas a pagar'), larg:'560px', ok:'Salvar',
+    desc:'Mude o nome, tire ou acrescente. Mudar o nome muda também nos lançamentos que já têm essa categoria. Tirar uma categoria não apaga lançamentos: eles continuam com o nome antigo.',
+    corpo:`<div id="catLista">${lista.map(c=>`<div class="catl"><input class="inp" data-orig="${esc(c)}" value="${esc(c)}" ${fixa(c)?'readonly title="Manutenção é fixa: é ela que leva o gasto para a tela Manutenção"':''}><span class="muted" style="font-size:12px;white-space:nowrap">${uso(c)} lanç.</span>${fixa(c)?'<span style="width:34px"></span>':`<button type="button" class="icon-btn" title="Tirar" onclick="this.parentNode.remove()">${I.x}</button>`}</div>`).join('')}</div>
+      <button type="button" class="btn sm sec" style="margin-top:8px" onclick="const d=document.createElement('div');d.className='catl';d.innerHTML='<input class=&quot;inp&quot; data-orig=&quot;&quot; placeholder=&quot;Nova categoria&quot;><span></span><span></span>';$('catLista').appendChild(d);d.querySelector('input').focus()">${I.lancar}Nova categoria</button>`,
+    aoConfirmar:()=>{
+      const its=[...document.querySelectorAll('#catLista input')].map(i=>({orig:i.dataset.orig, nome:String(i.value||'').trim().replace(/\s+/g,' ')})).filter(x=>x.nome);
+      const vistos=new Set(); for(const x of its){ const k=tiraAc(x.nome).toLowerCase(); if(vistos.has(k)){ toast('A categoria “'+x.nome+'” aparece duas vezes.',true); return false; } vistos.add(k); }
+      if(!its.length){ toast('Deixe pelo menos uma categoria.',true); return false; }
+      if(!ent&&!its.some(x=>x.nome==='Manutenção')) its.splice(1,0,{orig:'Manutenção',nome:'Manutenção'});
+      let n=0; its.filter(x=>x.orig&&x.orig!==x.nome).forEach(x=>cad.caixa.lancs.forEach(l=>{ if((ent?l.tipo==='entrada':l.tipo!=='entrada')&&l.cat===x.orig){ l.cat=x.nome; n++; } }));
+      garantirCats(); cad.categorias[ent?'receber':'pagar']=its.map(x=>x.nome); salvar(); render();
+      toast('Categorias salvas'+(n?` · ${n} lançamento(s) com o nome novo`:''));
+    }});
+}
 const CATS_DESP=['Combustível','Manutenção','Motoristas','Impostos e taxas','Seguro','Financiamento e parcelas','Pedágio e viagem','Escritório e administração','Retiradas dos sócios','Outros'];
 const catDe=l=>l.tipo==='entrada'?'':(l.cat||((l.manutIds||[]).length?'Manutenção':'')||(l.auto?'Motoristas':''));
 function sugerirCat(desc){
@@ -1901,7 +1935,7 @@ function formCatsCaixa(){
     desc:`${ls.length} despesa(s) sem categoria. Já vem uma sugestão pelo nome quando dá para adivinhar; confira e salve. As que ficarem em “— escolha —” continuam sem categoria.`,
     corpo:ls.map(l=>`<div style="display:flex;gap:10px;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line)">
       <span style="min-width:0"><b>${esc(l.desc)}</b><br><span class="muted" style="font-size:13px">${br(l.data)} · ${brl(l.valor)}</span></span>
-      <select class="inp" style="width:auto" name="c_${esc(l.id)}"><option value="">— escolha —</option>${CATS_DESP.filter(c=>c!=='Manutenção'||true).map(c=>`<option ${sugerirCat(l.desc)===c?'selected':''}>${c}</option>`).join('')}</select></div>`).join(''),
+      <select class="inp" style="width:auto" name="c_${esc(l.id)}"><option value="">— escolha —</option>${catsPagar().filter(c=>c!=='Manutenção'||true).map(c=>`<option ${sugerirCat(l.desc)===c?'selected':''}>${c}</option>`).join('')}</select></div>`).join(''),
     aoConfirmar:async f=>{ let n=0, m=0; for(const l of ls){ const x=f.elements['c_'+l.id]; if(x&&x.value){ l.cat=x.value; n++;
         if(x.value==='Manutenção'&&!(l.manutIds||[]).length){ await criarManutDoCaixa(l); m++; } } }
       salvar(); toast(`${n} despesa(s) com categoria${m?` · ${m} foram também para a Manutenção`:''}`); }});
@@ -1919,7 +1953,7 @@ function formCaixa(id,tipoNovo){
   const l=id?cad.caixa.lancs.find(x=>x.id===id):{tipo:tipoNovo==='entrada'?'entrada':'saida', data:noMes(hoje(),V.mes)?hoje():V.mes+'-01', desc:'', obs:'', valor:0, pago:V.mes<mesAtual()};
   if(!l) return;
   const ent=l.tipo==='entrada', v=vincDe(l), temMais=!!(v.placa||v.motoristaId||v.texto||(l.rateio||[]).length||(l.descontos||[]).length);
-  const gs=manutDoLanc(l), g0=gs[0]||{}, cats=ent?CATS_REC:CATS_DESP, catAt=ent?(l.cat||''):catDe(l);
+  const gs=manutDoLanc(l), g0=gs[0]||{}, cats=ent?catsReceber():catsPagar(), catAt=ent?(l.cat||''):catDe(l);
   abrirModal({titulo:(id?'Editar conta a ':'Nova conta a ')+(ent?'receber':'pagar'),
     corpo:`<input type="hidden" name="tipo" value="${l.tipo}"><input type="hidden" name="ref" value="${esc(l.ref||'')}" ${l.ref?'data-mexeu="1"':''}>
     <div class="fg">
@@ -1927,7 +1961,8 @@ function formCaixa(id,tipoNovo){
       <label class="field full"><span>Observação (opcional)</span><textarea class="inp" name="obs" rows="2" placeholder="Se quiser, escreva algum detalhe">${esc(l.obs||'')}</textarea></label>
       <label class="field"><span>Data ${ent?'do recebimento':'do pagamento'}</span><input class="inp" type="date" name="data" value="${esc(l.data)}" required onchange="${id?'':'this.form.pago.checked=this.value.slice(0,7)<mesAtual();'}sugerirRefCx(this.form)"></label>
       <label class="field"><span id="cxValLbl">Valor (R$)</span><input class="inp num" name="valor" inputmode="decimal" value="${fmtInp(l.valor)}" required oninput="prevParc()"></label>
-      <label class="field"><span>Categoria</span><select class="inp" name="cat" onchange="const b=$('cxManut');if(b)b.style.display=this.value==='Manutenção'?'':'none'" oninput="this.dataset.mexeu=1"><option value="">— escolha —</option>${cats.map(c=>`<option ${catAt===c?'selected':''}>${c}</option>`).join('')}</select></label>
+      <div class="field"><span style="display:block;font-size:13px;font-weight:600;color:var(--ink2);margin-bottom:6px">Categoria</span><select class="inp" name="cat" onchange="if(this.value==='__nova'){this.value=this.dataset.ant||'';$('catNova').style.display='flex';$('catNovaInp').focus();return;}this.dataset.ant=this.value;const b=$('cxManut');if(b)b.style.display=this.value==='Manutenção'?'':'none'" oninput="this.dataset.mexeu=1"><option value="">— escolha —</option>${cats.map(c=>`<option ${catAt===c?'selected':''}>${esc(c)}</option>`).join('')}${catAt&&!cats.includes(catAt)?`<option selected>${esc(catAt)}</option>`:''}<option value="__nova">+ Nova categoria…</option></select>
+        <div id="catNova" style="display:none;gap:6px;margin-top:6px"><input class="inp" id="catNovaInp" placeholder="Nome da categoria" onkeydown="if(event.key==='Enter'){event.preventDefault();novaCatForm();}"><button type="button" class="btn sm" onclick="novaCatForm()">Criar</button></div></div>
       ${l.parcela?`<div class="field ajuda" style="align-self:end">Parcela <b>${l.parcela.n} de ${l.parcela.de}</b>. Mudar aqui altera só esta parcela.</div>`:`
       <label class="field"><span>Parcelas</span><input class="inp num" type="number" name="parcelas" min="1" max="120" value="1" inputmode="numeric" oninput="prevParc()"></label>
       <label class="field" id="parcModoF" style="display:none"><span>O valor informado é</span><select class="inp" name="parcModo" onchange="prevParc()"><option value="parcela">De cada parcela</option><option value="total">O total (dividir nas parcelas)</option></select></label>
@@ -2893,7 +2928,10 @@ R.cadastros = () => `
     ${['racao','leite'].flatMap(t=>cad.caminhoes.filter(c=>c.tipo===t)).map(c=>`<tr><td>${placaTag(c.placa)}${c.ativo===false?' <span class="tag t-mut">inativo</span>':''}</td><td>${tipoNome(c.tipo)}</td><td>${c.eixo?eixoNome(c.eixo):'<span class="tag t-mut">informar</span>'}</td><td class="hide-m">${esc(c.modelo||'')}</td>
       <td class="act"><button class="icon-btn" title="Editar" onclick="formCam('${c.id}')">${I.editar}</button><button class="icon-btn" title="Apagar" onclick="apagarCam('${c.id}')">${I.lixo}</button></td></tr>`).join('')}
     </tbody></table></div></div>
-  </div>`;
+  </div>
+  <div class="panel"><div class="panel-h"><div><h2>Categorias do fluxo de caixa</h2><p class="sub">Para saber para onde vai o dinheiro. Também dá para criar uma nova na hora de lançar a conta.</p></div></div>
+    <div class="grid2">${[['pagar','Contas a pagar',catsPagar()],['receber','Contas a receber',catsReceber()]].map(([t,tit,cs])=>`<div><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><b>${tit}</b><button class="btn sm sec" onclick="formCategorias('${t}')">${I.editar}Editar</button></div>
+      <div>${cs.map(c=>`<span class="mchip">${esc(c)}</span>`).join(' ')}</div></div>`).join('')}</div></div>`;
 let BEN=[];
 function pixLinha(m){
   if(!m||(!m.pix&&!m.obs)) return '';
