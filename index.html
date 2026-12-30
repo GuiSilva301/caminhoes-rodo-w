@@ -1604,8 +1604,13 @@ function caixaAuto(ym, incluirOcultos){
   const ocultos=cad.caixa.ocultos||{};
   // ajustes feitos direto no caixa: mudam só o valor/dia no fluxo, não o holerite
   const aj=cad.caixa.ajustes||{};
-  const todos=caixaAutoTodos(ym).map(l=>{ const a=aj[l.id]; if(!a) return l;
-    return {...l, valorHolerite:l.valor, dataOriginal:l.data, valor:a.valor!=null?num(a.valor):l.valor, data:a.data&&noMes(a.data,ym)?a.data:l.data, ajustado:true, obsAjuste:a.obs||''}; });
+  // o dia pode ser mudado para o mês anterior ou o seguinte (ex.: salário adiantado para antes do dia 1º)
+  const ajusta=l=>{ const a=aj[l.id]; if(!a) return l;
+    return {...l, valorHolerite:l.valor, dataOriginal:l.data, mesOriginal:l.data.slice(0,7), valor:a.valor!=null?num(a.valor):l.valor, data:a.data||l.data, ajustado:true, obsAjuste:a.obs||''}; };
+  const proprios=caixaAutoTodos(ym).map(ajusta).filter(l=>noMes(l.data,ym));
+  const temVizinho=Object.entries(aj).some(([id,a])=>a&&a.data&&noMes(a.data,ym));
+  const vizinhos=temVizinho?[-1,1].flatMap(d=>caixaAutoTodos(somaMes(ym,d)).filter(l=>aj[l.id]&&aj[l.id].data&&noMes(aj[l.id].data,ym)).map(ajusta)):[];
+  const todos=[...proprios,...vizinhos];
   return incluirOcultos?todos:todos.filter(l=>!ocultos[l.id]);
 }
 const refTxt = ref => `${MESES[+ref.slice(5)-1].slice(0,3)}/${ref.slice(2,4)}`;
@@ -2143,7 +2148,7 @@ function abrirAuto(id){
     desc:`Vem do ${origem} de ${nome}. No holerite: <b>${brl(orig)}</b>. Mudar o valor ou o dia aqui altera <b>só o fluxo de caixa</b>; o holerite continua igual.${pixLinha(mot(l.motoristaId))}`,
     corpo:`<div class="fg">
       <label class="field"><span>Valor pago (no caixa)</span><input class="inp num" name="valor" inputmode="decimal" value="${fmtInp(l.valor)}"></label>
-      <label class="field"><span>Dia (neste mês)</span><input class="inp" type="date" name="data" value="${l.data}" min="${V.mes}-01" max="${V.mes}-31"></label>
+      <label class="field"><span>Dia do pagamento</span><input class="inp" type="date" name="data" value="${l.data}" min="${somaMes((l.dataOriginal||l.data).slice(0,7),-1)}-01" max="${somaMes((l.dataOriginal||l.data).slice(0,7),1)}-31"></label>
       <label class="field full"><span>Observação (opcional)</span><input class="inp" name="obs" value="${esc(l.obsAjuste||'')}" placeholder="Ex.: pago a menos, faltou acertar R$ 100"></label></div>
       <label class="toggle"><input type="checkbox" name="pago" ${l.pago?'checked':''}> Já foi pago</label>
       ${l.ajustado?`<div class="aviso info" style="margin-top:14px;margin-bottom:0"><div><b>Valor ajustado no caixa</b>Holerite: ${brl(orig)} em ${br(l.dataOriginal)}. <button type="button" class="link" onclick="voltarAjuste('${l.id}')">Voltar ao valor do holerite</button></div></div>`:''}`,
@@ -2152,13 +2157,14 @@ function abrirAuto(id){
     aoConfirmar:f=>{
       const v=num(f.valor.value), d=f.data.value;
       if(v<=0){ toast('Informe o valor. Para não ter este pagamento, use “Tirar do caixa”.',true); return false; }
-      if(!d||!noMes(d,V.mes)){ toast('O dia tem que ser dentro de '+mesNome(V.mes)+'.',true); return false; }
+      const mo=(l.dataOriginal||l.data).slice(0,7);
+      if(!d||![somaMes(mo,-1),mo,somaMes(mo,1)].includes(d.slice(0,7))){ toast('O dia pode ser no mês anterior, no mesmo mês ou no seguinte.',true); return false; }
       cad.caixa.ajustes=cad.caixa.ajustes||{}; cad.caixa.pagosAuto=cad.caixa.pagosAuto||{};
       const dataOrig=l.dataOriginal||l.data, obs=f.obs.value.trim();
       if(r2(v)===r2(orig) && d===dataOrig && !obs) delete cad.caixa.ajustes[id];
       else cad.caixa.ajustes[id]={valor:r2(v), data:d, obs};
       cad.caixa.pagosAuto[id]=f.pago.checked;
-      salvar(); toast(r2(v)!==r2(orig)?'Valor alterado só no fluxo de caixa':'Salvo');
+      salvar(); toast(!noMes(d,V.mes)?`Salvo: agora está em ${mesNome(d.slice(0,7))}, dia ${d.slice(8)}`:r2(v)!==r2(orig)?'Valor alterado só no fluxo de caixa':'Salvo');
     }});
 }
 function voltarAjuste(id){ if(cad.caixa.ajustes) delete cad.caixa.ajustes[id]; salvar(); fecharModal(); toast('Voltou ao valor do holerite'); }
