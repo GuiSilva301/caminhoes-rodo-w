@@ -1686,8 +1686,11 @@ function arrastarCaixa(ev){
   };
   window.addEventListener('pointermove',mover); window.addEventListener('pointerup',soltar); window.addEventListener('pointercancel',soltar);
 }
+/* A partir de janeiro/2027 o começo do mês é sempre o fim do mês anterior (dezembro/2026 é o primeiro que passa adiante) */
+const MES_SALDO_AUTO='2027-01';
+const saldoAuto=ym=>ym>=MES_SALDO_AUTO;
 function caixaMes(ym){
-  const C=cad.caixa, ini=C.saldos[ym];
+  const C=cad.caixa, auto=saldoAuto(ym), ini=auto?caixaMes(somaMes(ym,-1)).fim:C.saldos[ym];
   const ls=[...C.lancs.filter(l=>noMes(l.data,ym)), ...caixaAuto(ym)].sort(ordCaixa);
   let saldo=num(ini), menor=null;
   const linhas=ls.map(l=>{ saldo=r2(saldo+(l.tipo==='entrada'?1:-1)*num(l.valor)); if(menor===null||saldo<menor.saldo) menor={saldo,data:l.data}; return {...l, saldo}; });
@@ -1699,7 +1702,7 @@ function caixaMes(ym){
   const ate=linhas.filter(l=>l.data<=corte), mesInteiro=corte>=ym+'-'+pad(ultimoDia);
   const prev={dia:Math.min(diaPrev,ultimoDia), data:corte, mesInteiro, saldo:ate.length?ate[ate.length-1].saldo:num(ini),
     aPagar:r2(soma(ate.filter(l=>l.tipo!=='entrada'&&!l.pago),l=>l.valor)), aReceber:r2(soma(ate.filter(l=>l.tipo==='entrada'&&!l.pago),l=>l.valor))};
-  return {temInicio:ini!==undefined&&ini!==null&&ini!=='', inicio:num(ini), linhas, ent, sai, aPagar, aReceber, atual, fim:r2(num(ini)+ent-sai), menor, prev};
+  return {auto, temInicio:auto||(ini!==undefined&&ini!==null&&ini!==''), inicio:num(ini), linhas, ent, sai, aPagar, aReceber, atual, fim:r2(num(ini)+ent-sai), menor, prev};
 }
 /* Ordem do fluxo (dia 1→31 ou 31→1, lembrada neste aparelho) e pesquisa por nome ou valor */
 const cxDesc=()=>{ try{ return localStorage.getItem('rodow_cx_ordem')==='desc'; }catch(e){ return false; } };
@@ -1749,7 +1752,7 @@ R.caixa = () => {
       <div class="s">${c.prev.aPagar?`falta pagar ${brl(c.prev.aPagar)} até ${brCurto(c.prev.data)}`:`nada a pagar até ${brCurto(c.prev.data)}`}${c.prev.aReceber?` · falta receber ${brl(c.prev.aReceber)}`:''}${(()=>{ const pv=r2(soma(c.linhas.filter(l=>l.previsto&&!l.pago&&l.data<=c.prev.data),l=>(l.tipo==='entrada'?1:-1)*num(l.valor))); return pv?` · ${brl(Math.abs(pv))} ${pv>0?'a receber':'a pagar'} é previsto`:''; })()} · no fim do mês: <b class="${c.fim<0?'neg':''}">${brl(c.fim)}</b></div></div>`}
   </div>
   <div class="cx-mini">
-    <div style="cursor:pointer" onclick="formSaldo()" title="Toque para mudar"><div class="l">Começou o mês com ${I.editar}</div><div class="v money">${c.temInicio?brl(c.inicio):'<span class="muted">—</span>'}</div><div class="s">toque para mudar</div></div>
+    ${c.auto?`<div style="cursor:pointer" onclick="formSaldo()"><div class="l">Começou o mês com</div><div class="v money">${brl(c.inicio)}</div><div class="s">automático: fim de ${refTxtCurto(somaMes(ym,-1))}</div></div>`:`<div style="cursor:pointer" onclick="formSaldo()" title="Toque para mudar"><div class="l">Começou o mês com ${I.editar}</div><div class="v money">${c.temInicio?brl(c.inicio):'<span class="muted">—</span>'}</div><div class="s">toque para mudar</div></div>`}
     <div><div class="l">Entradas</div><div class="v money pos">${brl(c.ent)}</div><div class="s">${brl(r2(c.ent-c.aReceber))} recebido · ${brl(c.aReceber)} a receber</div></div>
     <div><div class="l">Saídas</div><div class="v money neg">${brl(c.sai)}</div><div class="s">${brl(r2(c.sai-c.aPagar))} pago · ${brl(c.aPagar)} a pagar</div></div>
   </div>
@@ -1821,6 +1824,7 @@ function vincTags(l){
 const C_manual = ym => cad.caixa.lancs.some(l=>noMes(l.data,ym));
 function formSaldo(){
   const c=caixaMes(V.mes);
+  if(c.auto){ abrirModal({titulo:'Saldo do começo do mês', desc:`O começo de ${mesNome(V.mes)} é automático: é o valor final de ${mesNome(somaMes(V.mes,-1))}, ${brl(c.inicio)}. Para mudar, ajuste os lançamentos do mês anterior (ou o saldo inicial de dezembro de 2026).`, corpo:'', ok:'Entendi', semCancelar:true, aoConfirmar:()=>{}}); return; }
   abrirModal({titulo:'Saldo do começo do mês', desc:`Quanto tinha na conta no dia 1º de ${mesNome(V.mes)}.`,
     corpo:`<label class="field"><span>Saldo inicial (R$)</span><input class="inp num" name="v" inputmode="decimal" value="${c.temInicio?fmtInp(c.inicio)||'0,00':''}" required></label><div class="ajuda">Se a conta estava no negativo, coloque o sinal de menos. Ex.: -1.500,00</div>`,
     aoConfirmar:f=>{ const t=f.v.value.trim(); if(!t){ toast('Informe o valor.',true); return false; } cad.caixa.saldos[V.mes]=num(t); salvar(); toast('Saldo inicial salvo'); }});
